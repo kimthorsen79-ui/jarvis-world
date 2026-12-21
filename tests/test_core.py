@@ -24,10 +24,10 @@ def test_stream_and_routing():
     g = run("Jarvis, tænd lyset i kælderen")[0]
     assert last(g, "final")["ai"] == "Claude" and last(g, "tts")["url"] == "testtoken.wav" and sum(m["type"] == "delta" for m in g) > 4
     assert {m["state"] for m in g if m["type"] == "state"} >= {"analyse", "henter", "modtager"}
-    assert last(run("Hvem opfandt telefonen")[0], "final")["ai"] == "Gemini"
+    assert last(run("Hvem opfandt telefonen")[0], "final")["ai"] == "Claude"
     assert last(run("Hvad er temperaturen i stuen")[0], "final")["ai"] == "Claude"
 def test_failover():
-    H.post(F + "fail/gemini/1"); assert last(run("Hvem skrev Hamlet")[0], "final")["ai"] == "Claude"; H.post(F + "fail/gemini/0")
+    H.post(F + "fail/claude/1"); assert last(run("Hvem skrev Hamlet")[0], "final")["ai"] == "Gemini"; H.post(F + "fail/claude/0")
     H.post(F + "fail/claude/1"); g = run("Hvad laver mine børn")[0]; H.post(F + "fail/claude/0")
     assert last(g, "error") and not last(g, "final"), "private spørgsmål må ikke gå til nummer to"
 def test_mode():
