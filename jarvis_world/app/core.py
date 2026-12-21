@@ -50,7 +50,7 @@ MUSIC = [("media_pause", r"^(pause|stop|sluk( for)?) (musikken|musik|sangen)$"),
          ("media_next_track", r"^næste (sang|nummer)$|^spring( sangen| nummeret)? over$"), ("media_previous_track", r"^forrige (sang|nummer)$"),
          ("volume_up", r"^skru op( for musikken)?$"), ("volume_down", r"^skru ned( for musikken)?$")]
 MODE = re.compile(r"^(?:brug|skift til) (?P<m>claude|gemini|google|openai|chatgpt|auto|automatisk)$")
-# Alt med hus, familie, arbejde eller personlige ord går til den primære AI. Kun tydeligt almene spørgsmål må gå til nummer to.
+# Alt med hus, familie, arbejde eller personlige ord går til den primære AI. Nummer to er reserve og får kun tydeligt almene spørgsmål.
 GENERAL = re.compile(r"^(hvad er|hvad betyder|hvem var|hvem opfandt|hvem skrev|hvornår blev|hvorfor er|hvordan virker|hvordan fungerer|hvor langt er der|hvor mange|hvor høj|hvor stor|forklar|oversæt|definer)\b")
 PRIVATE = re.compile(r"\b(jeg|mig|min|mit|mine|vi|os|vores|huset|hjemme|her|lys\w*|varme\w*|temperatur\w*|dør\w*|vindue\w*|kamera\w*|alarm\w*|musik\w*|kalender\w*|mail\w*|bil\w*|tesla|strøm\w*|kunde\w*|medlem\w*|klub\w*|rønne|bornholm|værelse\w*|stue\w*|køkken\w*|kælder\w*|tændt|slukket|batteri\w*|vand\w*|lige nu|i dag|i morgen|det|den|dem|han|hun)\b")
 
@@ -434,7 +434,7 @@ class Core:
             return [a for a in both if self.label(a).lower() == self.mode] or both[:1]
         t = text.lower()
         if two and GENERAL.match(t) and not PRIVATE.search(t):
-            return [two, one] if one else [two]
+            return both
         return both[:1]
 
     async def pipeline(self, agent: str) -> str | None:

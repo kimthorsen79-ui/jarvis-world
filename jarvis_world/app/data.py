@@ -40,6 +40,11 @@ def day_name(d: date) -> str:
     return {0: "i dag", 1: "i morgen", -1: "i går"}.get(diff) or (f"på {DAYS[d.weekday()]}" if 1 < diff < 7 else f"den {d.day}. {MONTHS[d.month - 1]}")
 
 
+def clock(t: str) -> str:
+    """Lokal tid på stedet, både fra 11:30 og 2027-01-11T11:30+01:00."""
+    return (t.split("T")[1] if "T" in t else t)[:5].replace(":", ".")
+
+
 def listed(parts: list[str]) -> str:
     return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " og " + parts[-1] if parts else ""
 
@@ -146,7 +151,7 @@ class Data:
             a, v = s.get("attributes", {}), num(s["state"])
             v = v * 1000 if v and a.get("unit_of_measurement") == "kW" else v
             if a.get("device_class") == "power" and v and v >= 1 and not any(x and (x in e) for x in whole) and not re.search(r"forbrug|samlet|watts_live|charger", e):
-                top.append({"name": re.sub(r" (elektrisk effekt|power|effekt( rå)?)$", "", a.get("friendly_name", e), flags=re.I), "w": round(v)})
+                top.append({"name": re.sub(r" (elektrisk effekt|power|effekt( rå)?)$", "", re.sub(r"\s*\(.*?\)", "", a.get("friendly_name", e)), flags=re.I), "w": round(v)})
         val = {k: self._val(self.o[k]) for k in ("power_entity", "energy_today_entity", "price_entity", "cost_today_entity", "cost_hour_entity", "cost_month_entity", "water_entity", "heat_entity")}
         et = val["energy_today_entity"]
         if et and et["unit"] == "Wh":
@@ -261,7 +266,7 @@ class Data:
                 wx = {"place": spot.get("name"), "temp": c["temperature_2m"], "wind": c["wind_speed_10m"]}
             except (SourceError, KeyError):
                 pass
-        return {"connected": True, **t, "weather": wx}
+        return {"connected": True, **t, "flights": [{**f, "date": (f["dep"] or "")[:10] if "T" in (f["dep"] or "") else None, "dep": clock(f["dep"]) if f["dep"] else None, "arr": clock(f["arr"]) if f["arr"] else None} for f in t["flights"]], "weather": wx}
 
     def say_travel(self, t: dict) -> str:
         if not t["connected"]:
@@ -269,7 +274,7 @@ class Data:
         text = f"{t['title'].replace(' //', ',')}: {home_mod.countdown(t['departure'])}."
         if t["flights"]:
             f = t["flights"][0]
-            text += f" Første fly er {f['no']}" + (f" klokken {f['dep'].replace(':', '.')}" if f["dep"] else "") + "."
+            text += f" Første fly er {f['no']}" + (f" klokken {clock(f['dep'])}" if f["dep"] else "") + "."
         waiting = sum(not h["confirmed"] for h in t["hotels"])
         if waiting:
             text += f" {waiting} af {len(t['hotels'])} hoteller er ikke bekræftet i planen."
