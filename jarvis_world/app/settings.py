@@ -32,6 +32,18 @@ DEFAULTS = {
     "opensky_client_secret": "",
     "firms_map_key": "",
     "contact": "",
+    "user_name": "",
+    "calendars": [],
+    "work_calendars": [],
+    "todo_lists": [],
+    "weather_entity": "",
+    "scenes": [],
+    "conversation_agent_2": "",
+    "ai_daily_limit": 150,
+    "kpi_entities": [],
+    "cost_hour_entity": "",
+    "cost_month_entity": "",
+    "heat_entity": "",
     "log_level": "info",
 }
 

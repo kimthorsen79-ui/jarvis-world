@@ -1,4 +1,24 @@
-# JARVIS World Command Center
+# J.A.R.V.I.S. 4.0
+
+AI-kernen (`/jarvis/core`) er forsiden. World Command Center ligger uændret bag den og åbnes med "vis verden".
+
+## Kernen
+- **Kilde:** `core/` (React, TypeScript, Three.js). Byg med `npm ci && npm run build`; resultatet lægges i `jarvis_world/static/core`.
+- **Server:** `app/core.py` (samtale, AI-valg, godkendelser, skærme) og `app/data.py` (kalender, vejr, energi, opgaver, mail, rejse).
+- **Test:** `tests/run.sh` starter en efterligning af Home Assistant. Derefter `pytest tests/test_core.py`.
+
+## Det kan kernen ikke
+Den har ingen funktion til låse, alarm, SOS, køb eller afsendelse af mail. Musik kan kun styres på højttalerne i `speakers`, og aldrig i rum fra `blocked_speaker_words`. Jarvis' samtale-AI kan styre det, der er åbnet for Assist i Home Assistant.
+
+## Indstillinger
+- `calendars`, `work_calendars`, `todo_lists`, `kpi_entities`: det, der må vises. Arbejde og privat holdes adskilt.
+- `scenes`: scener og scripts, der må startes. Hver godkendes på skærmen første gang.
+- `conversation_agent_2`: AI nummer to. I automatisk valg får den kun almene spørgsmål uden personlige ord. `ai_daily_limit`: loft pr. døgn for kernens AI-spørgsmål (0 = intet loft).
+- `water_entity`, `heat_entity`: målere, når de findes.
+- **Mail:** tilføj integrationen IMAP i Home Assistant. Nye mails holdes kun i hukommelsen.
+- **Skærme:** tilføj `?skaerm=tv` til adressen for en ren visningsskærm uden mikrofon og lyd.
+
+# World Command Center
 
 God's Eye View (MIT, Bilawal Sidhu), låst til version `ffd7681`, med et dansk Jarvis-lag udenom. Originalens kode er uændret.
 

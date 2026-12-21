@@ -6,3 +6,4 @@ defusedxml==0.7.*
 aiomqtt==2.*
 sgp4==2.*
 tzdata
+pypdf>=6,<7

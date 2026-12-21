@@ -3,12 +3,14 @@ import asyncio
 import contextlib
 import logging
 import os
+import re
 import shutil
 import time
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
+from starlette.background import BackgroundTask
 from starlette.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -18,6 +20,8 @@ from .gev import GodsEye
 from .cache import Cache, SourceError
 from .commands import ACTIONS, STARTED, Dispatcher, parse, without_name
 from .ha import HomeAssistant
+from .core import FAILS, Core
+from .data import read_document
 from .home import Home
 from .mqtt import Mqtt
 from .sources import Sources, yesterday
@@ -32,11 +36,17 @@ src, ha = Sources(opts, cache), HomeAssistant()
 home = Home(ha, opts)
 gev = GodsEye(src, home)
 clients: set[WebSocket] = set()
+last_globe: tuple[float, dict] | None = None
 # Kun Supervisors ingress må tale med appen.
 ALLOWED = set(os.getenv("JWC_ALLOWED", "172.30.32.2,127.0.0.1").split(","))
 
 
 async def broadcast(msg: dict):
+    global last_globe
+    if msg.get("type") == "command":
+        # Er kloden ved at åbne i kernen, får den kommandoen, når den er klar.
+        last_globe = (time.time(), msg) if not clients else None
+        await core.relay(msg)
     for ws in list(clients):
         try:
             await asyncio.wait_for(ws.send_json(msg), 3)
@@ -44,7 +54,9 @@ async def broadcast(msg: dict):
             clients.discard(ws)
 
 
-dispatch = Dispatcher(src, home, ha, opts, broadcast, lambda: len(clients))
+dispatch = Dispatcher(src, home, ha, opts, broadcast, lambda: len(clients) + len(core.screens))
+core = Core(ha, home, src, opts, dispatch, lambda: speakers())
+ha.on_state, ha.on_mail = core.on_state, core.data.on_mail
 mqtt = Mqtt(dispatch)
 
 
@@ -298,6 +310,10 @@ async def ws(sock: WebSocket):
         return
     await sock.accept()
     clients.add(sock)
+    global last_globe
+    if last_globe and time.time() - last_globe[0] < 90:
+        waiting, last_globe = last_globe[1], None
+        await sock.send_json(waiting)
     try:
         while True:
             await sock.receive_text()  # kun livstegn; kommandoer går gennem /api/command
@@ -334,6 +350,102 @@ async def wake_ws(sock: WebSocket):
         wakers.discard(sock)
         with contextlib.suppress(RuntimeError, WebSocketDisconnect):
             await sock.close()
+
+
+# ---------- JARVIS-kernen ----------
+@app.get("/jarvis/core")
+async def core_page():
+    page = (settings.STATIC_DIR / "core" / "index.html").read_text("utf-8").replace("__V__", VERSION)
+    return HTMLResponse(page, headers={"Cache-Control": "no-store"})
+
+
+@app.websocket("/jarvis/api/core")
+async def core_ws(sock: WebSocket):
+    if (sock.client and sock.client.host not in ALLOWED) or len(core.screens) >= 20:
+        await sock.close(4403)
+        return
+    await sock.accept()
+    try:
+        await core.join(sock)
+    except (WebSocketDisconnect, RuntimeError, TimeoutError, ValueError, AttributeError):
+        with contextlib.suppress(RuntimeError, WebSocketDisconnect):
+            await sock.close()
+
+
+@app.get("/jarvis/api/view/{name}")
+async def core_view(name: str, q: str = Query("", max_length=80)):
+    if name not in ("kalender", "vejr", "energi", "hus", "musik", "opgaver", "mail", "pakker", "regninger", "rejse", "executive", "nyheder", "system", "model"):
+        raise HTTPException(404)
+    try:
+        data, text = await core.view(name, q)
+    except FAILS as err:
+        raise SourceError(str(err) or "Kilden svarer ikke") from err
+    return {"data": data, "text": text}
+
+
+class Tap(BaseModel):
+    kind: str = Field(max_length=10)
+    entity: str = Field(max_length=120)
+    value: str = Field(max_length=120)
+
+
+@app.post("/jarvis/api/tap")
+async def tap(t: Tap):
+    """Tryk på skærmen: musik på godkendte højttalere og afkrydsning på valgte lister. Intet andet."""
+    if t.kind == "music":
+        await core.player(t.entity, t.value)
+    elif t.kind == "done" and t.entity in core.data.lists():
+        await ha.service("todo", "update_item", {"item": t.value, "status": "completed"}, {"entity_id": t.entity})
+    else:
+        raise HTTPException(403)
+    return {"ok": True}
+
+
+@app.get("/jarvis/api/tts/{token}")
+async def tts_stream(token: str):
+    """Sender Jarvis' stemme videre, mens den bliver lavet, så han begynder at tale med det samme."""
+    if not re.fullmatch(r"[\w.-]{8,120}", token):
+        raise HTTPException(422)
+    r = await ha.http.send(ha.http.build_request("GET", f"{ha.rest}/tts_proxy/{token}", headers=ha.headers), stream=True)
+    if r.status_code != 200:
+        await r.aclose()
+        raise SourceError(f"Stemme: HTTP {r.status_code}")
+    return StreamingResponse(r.aiter_bytes(), media_type=r.headers.get("content-type", "audio/mpeg"), headers={"Content-Encoding": "identity"}, background=BackgroundTask(r.aclose))
+
+
+class Draft(BaseModel):
+    kind: str
+    text: str = Field("", max_length=8000)
+    uid: str | None = Field(None, max_length=40)
+
+
+@app.post("/jarvis/api/draft")
+async def draft(d: Draft):
+    """Laver kun en kladde på skærmen. Appen kan ikke sende mail."""
+    if d.kind == "svar":
+        m = next((m for m in core.data.mails if m["uid"] == d.uid), None)
+        if not m:
+            raise SourceError("Mailen er ikke længere i hukommelsen")
+        text = await core.write("Skriv et kort, venligt og professionelt udkast til svar på mailen, skrevet som modtageren. Skriv kun selve svaret. Hvis noget skal afgøres af modtageren, så skriv det i [kantede parenteser].",
+                                f"Fra: {m['from']}\nEmne: {m['subject']}\n\n{m['text']}\n\nØnske til svaret: {d.text or 'ingen'}")
+    elif d.kind == "status" and d.text.strip():
+        text = await core.write("Skriv et udkast til en kort statusmail ud fra stikordene. Første linje er emnet. Tal og navne skal være præcis som i stikordene.", d.text)
+    else:
+        raise HTTPException(422)
+    return {"text": text}
+
+
+@app.post("/jarvis/api/document")
+async def document(request: Request, name: str = Query(max_length=200)):
+    """Læses i hukommelsen, sendes til den valgte AI og gemmes ikke her."""
+    if int(request.headers.get("content-length") or 0) > 15_000_000:
+        raise HTTPException(413)
+    body = await request.body()
+    if len(body) > 15_000_000:
+        raise HTTPException(413)
+    text = await asyncio.to_thread(read_document, name, body)
+    return {"text": await core.write("Opsummér dokumentet i højst 8 korte punkter: formål, vigtigste tal, beslutninger, frister og hvad der kræver handling. Skriv 'fremgår ikke', hvis noget mangler. Ingen markdown ud over bindestreger.", text),
+            "chars": len(text)}
 
 
 app.mount("/jarvis/static", StaticFiles(directory=settings.STATIC_DIR, check_dir=False))

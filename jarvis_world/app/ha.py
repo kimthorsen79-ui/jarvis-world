@@ -25,7 +25,10 @@ class HomeAssistant:
         self._id = 0
         self._pending: dict[int, asyncio.Future] = {}
         self._events: dict[int, str] = {}
+        self._queues: dict[int, asyncio.Queue] = {}
         self.on_command: Callable | None = None
+        self.on_state: Callable | None = None
+        self.on_mail: Callable | None = None
         self.http = httpx.AsyncClient(timeout=60)
 
     async def run(self):
@@ -43,6 +46,8 @@ class HomeAssistant:
                 if not fut.done():
                     fut.set_exception(ConnectionError("Home Assistant er ikke forbundet"))
             self._pending.clear()
+            for q in self._queues.values():
+                q.put_nowait(None)
             await asyncio.sleep(delay)
             delay = min(delay * 2, 60)
 
@@ -78,12 +83,19 @@ class HomeAssistant:
                     self._event(m)
 
     def _event(self, m: dict):
+        if m["id"] in self._queues:
+            self._queues[m["id"]].put_nowait(m["event"])
+            return
         kind, data = self._events.get(m["id"]), m["event"].get("data", {})
         if kind == "state_changed":
             if data.get("new_state"):
                 self.states[data["entity_id"]] = data["new_state"]
             else:
                 self.states.pop(data.get("entity_id"), None)
+            if self.on_state and data.get("entity_id"):
+                self.on_state(data["entity_id"], data.get("new_state"))
+        elif kind == "imap_content" and self.on_mail:
+            self.on_mail(data)
         elif kind == "jarvis_world_command" and self.on_command:
             asyncio.create_task(self.on_command(data))
 
@@ -102,6 +114,36 @@ class HomeAssistant:
         finally:
             self._pending.pop(ident, None)
 
+    async def stream(self, type_: str, wait: float, /, **payload):
+        """Hændelser fra én kørsel, fx en samtale. Lukkes den tidligt, stoppes kørslen også i Home Assistant."""
+        if not self._ws:
+            raise ConnectionError("Home Assistant er ikke forbundet")
+        self._id += 1
+        ident, ws = self._id, self._ws
+        q = self._queues[ident] = asyncio.Queue()
+        fut = self._pending[ident] = asyncio.get_running_loop().create_future()
+        done = False
+        try:
+            await ws.send(json.dumps({"id": ident, "type": type_, **payload}))
+            await asyncio.wait_for(fut, 15)
+            while True:
+                ev = await asyncio.wait_for(q.get(), wait)
+                if ev is None:
+                    raise ConnectionError("Home Assistant er ikke forbundet")
+                done = ev.get("type") == "run-end"
+                yield ev
+                if done:
+                    return
+        finally:
+            self._pending.pop(ident, None)
+            self._queues.pop(ident, None)
+            if not done and self._ws is ws:
+                self._id += 1
+                try:
+                    await ws.send(json.dumps({"id": self._id, "type": "unsubscribe_events", "subscription": ident}))
+                except websockets.ConnectionClosed:
+                    pass
+
     async def _prime(self):
         self.states = {s["entity_id"]: s for s in await self.call("get_states")}
         self.config = await self.call("get_config")
@@ -115,6 +157,10 @@ class HomeAssistant:
             self.platform_of[e["entity_id"]] = e.get("platform", "")
         await self.call("subscribe_events", event_type="state_changed")
         await self.call("subscribe_events", event_type="jarvis_world_command")
+        await self.call("subscribe_events", event_type="imap_content")
+        if self.on_state:
+            for eid, s in list(self.states.items()):
+                self.on_state(eid, s)
 
     async def fire(self, event_type: str, data: dict):
         await self.call("fire_event", event_type=event_type, event_data=data)

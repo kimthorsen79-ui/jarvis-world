@@ -1,16 +1,17 @@
-name: "JARVIS World Command Center"
-version: "3.4.0"
+name: "J.A.R.V.I.S."
+version: "4.0.0"
 slug: jarvis_world
-description: "God's Eye View styret af Jarvis på dansk, med rejse, nyheder og husstatus"
+description: "Levende AI-kerne, sekretær og butler på dansk, med World Command Center"
 arch: [amd64]
 init: false
 startup: application
 boot: auto
 ingress: true
 ingress_port: 8099
+ingress_entry: jarvis/core
 ingress_stream: true
 panel_icon: mdi:eye-circle-outline
-panel_title: JARVIS WORLD
+panel_title: J.A.R.V.I.S.
 panel_admin: true
 homeassistant_api: true
 services: ["mqtt:want"]
@@ -30,6 +31,12 @@ options:
   energy_today_entity: ""
   price_entity: ""
   home_exclude: []
+  calendars: []
+  work_calendars: []
+  todo_lists: []
+  scenes: []
+  kpi_entities: []
+  ai_daily_limit: 150
   log_level: info
 schema:
   home_name: str?
@@ -51,6 +58,18 @@ schema:
   cost_today_entity: str?
   water_entity: str?
   home_exclude: [str]
+  calendars: [str]
+  work_calendars: [str]
+  todo_lists: [str]
+  scenes: [str]
+  kpi_entities: [str]
+  ai_daily_limit: int(0,5000)
+  user_name: str?
+  weather_entity: str?
+  conversation_agent_2: str?
+  cost_hour_entity: str?
+  cost_month_entity: str?
+  heat_entity: str?
   tv_player: str?
   tv_url: str?
   google_maps_api_key: password?

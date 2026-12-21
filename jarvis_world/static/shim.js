@@ -2,6 +2,13 @@
 (() => {
   const base = document.currentScript.dataset.base || '';
   window.__JWC_BASE = base;
+  // Inde i JARVIS-kernen er det kernen, der lytter. Ellers ville to mikrofoner svare på samme ord.
+  try {
+    if (window.parent !== window && window.parent.__JARVIS_CORE) {
+      const get = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (k) { return k === 'jwc.wake' ? 'false' : get.call(this, k); };
+    }
+  } catch { /* fremmed ramme */ }
   try {
     const k = 'gev:library:v1', id = 'nasa-black-marble', s = JSON.parse(localStorage.getItem(k) || '{}');
     const added = Array.isArray(s.added) ? s.added : [], on = Array.isArray(s.on) ? s.on.filter((x) => x !== id) : [];
