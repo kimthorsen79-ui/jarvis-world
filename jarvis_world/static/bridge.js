@@ -9647,7 +9647,7 @@ var nn = {
 		return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [
 			/* @__PURE__ */ k.jsx(Tt, {
 				title: "Nyheder",
-				sub: i ? `${i.items.length} artikler, ${gt(i.fetched_at)}` : "Henter"
+				sub: i ? `${i.widened ? "Lidt nyt i dag, viser seneste uge. " : ""}${i.items.length} artikler, ${gt(i.fetched_at)}` : "Henter"
 			}),
 			/* @__PURE__ */ k.jsx("div", {
 				className: "tabs",
