@@ -56,6 +56,7 @@ async def broadcast(msg: dict):
 
 dispatch = Dispatcher(src, home, ha, opts, broadcast, lambda: len(clients) + len(core.screens))
 core = Core(ha, home, src, opts, dispatch, lambda: speakers())
+core.probes = {"God's Eye": gev.check, "Hey Jarvis": wake.model}
 ha.on_state, ha.on_mail = core.on_state, core.data.on_mail
 mqtt = Mqtt(dispatch)
 
@@ -310,6 +311,7 @@ async def ws(sock: WebSocket):
         return
     await sock.accept()
     clients.add(sock)
+    await core.cast(type="globe")  # kernen venter med at vise kloden, til den er klar
     global last_globe
     if last_globe and time.time() - last_globe[0] < 90:
         waiting, last_globe = last_globe[1], None
@@ -374,13 +376,38 @@ async def core_ws(sock: WebSocket):
 
 @app.get("/jarvis/api/view/{name}")
 async def core_view(name: str, q: str = Query("", max_length=80)):
-    if name not in ("kalender", "vejr", "energi", "hus", "musik", "opgaver", "mail", "pakker", "regninger", "rejse", "executive", "nyheder", "system", "model"):
+    if name not in ("kalender", "vejr", "energi", "hus", "sikkerhed", "musik", "opgaver", "mail", "pakker", "regninger", "rejse", "executive", "nyheder", "system", "model"):
         raise HTTPException(404)
     try:
         data, text = await core.view(name, q)
     except FAILS as err:
         raise SourceError(str(err) or "Kilden svarer ikke") from err
     return {"data": data, "text": text}
+
+
+async def picture(url: str) -> Response:
+    r = await ha.http.get(url, headers=ha.headers, timeout=20)
+    kind = r.headers.get("content-type", "")
+    if r.status_code != 200 or not kind.startswith("image/"):
+        raise HTTPException(404)
+    return Response(r.content, media_type=kind)
+
+
+@app.get("/jarvis/api/camera/{entity}")
+async def camera(entity: str):
+    """Seneste billede fra et af husets egne kameraer. Kun dem, visningen selv har listet."""
+    if entity not in {c["id"] for c in home.security()["cameras"]}:
+        raise HTTPException(404)
+    return await picture(f"{ha.rest}/camera_proxy/{entity}")
+
+
+@app.get("/jarvis/api/cover/{entity}")
+async def cover(entity: str):
+    """Albumcover fra en Sonos-afspiller. Kun Home Assistants egen billedadresse, aldrig fremmede links."""
+    path = str(ha.states.get(entity, {}).get("attributes", {}).get("entity_picture") or "")
+    if ha.platform_of.get(entity) != "sonos" or not path.startswith("/api/media_player_proxy/"):
+        raise HTTPException(404)
+    return await picture(ha.rest.removesuffix("/api") + path)
 
 
 class Tap(BaseModel):

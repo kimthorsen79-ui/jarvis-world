@@ -21,6 +21,8 @@ class HomeAssistant:
         self.area_of: dict[str, str] = {}
         self.platform_of: dict[str, str] = {}
         self.config: dict = {}
+        self.floors: dict[str, dict] = {}
+        self.floor_of: dict[str, str] = {}
         self._ws = None
         self._id = 0
         self._pending: dict[int, asyncio.Future] = {}
@@ -147,7 +149,13 @@ class HomeAssistant:
     async def _prime(self):
         self.states = {s["entity_id"]: s for s in await self.call("get_states")}
         self.config = await self.call("get_config")
-        areas = {a["area_id"]: a["name"] for a in await self.call("config/area_registry/list")}
+        registry = await self.call("config/area_registry/list")
+        areas = {a["area_id"]: a["name"] for a in registry}
+        try:
+            self.floors = {f["floor_id"]: f for f in await self.call("config/floor_registry/list")}
+        except RuntimeError:
+            self.floors = {}
+        self.floor_of = {a["name"]: a.get("floor_id") for a in registry if a.get("floor_id") in self.floors}
         devices = {d["id"]: d.get("area_id") for d in await self.call("config/device_registry/list")}
         self.area_of, self.platform_of = {}, {}
         for e in await self.call("config/entity_registry/list"):

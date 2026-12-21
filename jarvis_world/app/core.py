@@ -6,16 +6,18 @@ Den har ingen funktion til låse, alarm, SOS, køb eller afsendelse af mail.
 import asyncio
 import json
 import logging
+import os
 import re
 import secrets
 import time
 from datetime import timedelta
+from pathlib import Path
 
 from fastapi import WebSocket
 
 from . import settings
 from .cache import SourceError
-from .commands import parse, without_name
+from .commands import STARTED, parse, without_name
 from .data import Data, day_name, listed, now
 
 log = logging.getLogger("jwc.core")
@@ -32,18 +34,19 @@ VIEWS = [
     ("aften", r"\bgod\s?aften\b|aftenbriefing|aftenoverblik|\bgodnat\b"),
     ("rejse", r"rejsebriefing|rejseplan|\bvores (rejse|ferie)\b|flystatus|hotelreservation|^(vis|åbn)( mig)? (rejsen|ferien)$"),
     ("executive", r"executive|arbejdstilstand|arbejdsdag|\bkpi|salgsstatistik|salgstal|statusmail|opsummer.*dokument|dokumentopsummering"),
-    ("kalender", r"\bkalender|\baftaler?\b|\bmøder?\b|hvad (skal|laver) (jeg|vi)\b(?!.*\b(spise|se|gøre)\b)"),
+    ("kalender", r"\bodin\b|\bkalender|\baftaler?\b|\bmøder?\b|hvad (skal|laver) (jeg|vi)\b(?!.*\b(spise|se|gøre)\b)"),
     ("vejr", r"\bvejr(et|udsigt\w*)?\b(?! i (?!rønne|dag|morgen|weekenden))"),
     ("energi", r"\belpris|strømpris|strømforbrug|\bstrømmen\b|energi(?!drik)|vandforbrug|fjernvarme|hvad koster strøm"),
-    ("musik", r"^(vis|åbn)( mig)? musik\w*|hvad spiller|hvilken (sang|musik)"),
+    ("musik", r"\bvalhalla\b|^(vis|åbn)( mig)? musik\w*|hvad spiller|hvilken (sang|musik)"),
     ("pakker", r"\bpakke(r|n|rne|leveringer?)?\b(?!.*(kuffert|taske))"),
     ("regninger", r"\bregning(er|erne)?\b|\bfaktura|\babonnement"),
     ("mail", r"\bmails?\b|\bmailen\b|\bindbakke"),
     ("opgaver", r"\bopgave|\bhuskeliste|\bindkøbsliste|\bto-?do"),
-    ("hus", r"\bhus(status|et)\b.*(status|det)|status på huset|\bhusstatus|^(vis|åbn)( mig)? huset$"),
-    ("system", r"\bsystemstatus|^systemer$|er du okay"),
+    ("sikkerhed", r"\bsikkerhed(en|sstatus|soverblik)?\b(?! (i|på) (?!huset|hjemme))|\bmjølner|alarmstatus|status på alarmen|\brøgalarm|\b(dør|vindues)status|^(vis|åbn)( mig)? (vores |husets |mine |egne )+kamera"),
+    ("hus", r"\basgard\b|\bhus(status|et)\b.*(status|det)|status på huset|\bhusstatus|^(vis|åbn)( mig)? huset$"),
+    ("system", r"\byggdrasil|\bsystemstatus|^systemer$|er du okay"),
     ("model", r"\b3d-?\s?model|\bhologram"),
-    ("nyheder", r"^(vis|giv|læs|hvad er)( mig)?( de| dagens| de seneste| seneste)* (danske |bornholmske )?(nyhederne|nyheder|nyt)( op)?$|dagens nyheder$"),
+    ("nyheder", r"\bhugin\b|^(vis|giv|læs|hvad er)( mig)?( de| dagens| de seneste| seneste)* (danske |bornholmske )?(nyhederne|nyheder|nyt)( op)?$|dagens nyheder$"),
 ]
 LIST_ADD = re.compile(r"^(?:tilføj|skriv|sæt|put)\s+(?P<x>.{2,120}?)\s+(?:på|til|i)\s+(?P<l>[\wæøå\d -]*list\w*)$")
 MUSIC = [("media_pause", r"^(pause|stop|sluk( for)?) (musikken|musik|sangen)$"), ("media_play", r"^(fortsæt|start|afspil|tænd( for)?) (musikken|musik)$"),
@@ -90,6 +93,7 @@ class Core:
         self.screens: dict[str, Screen] = {}
         self.pending: dict[str, dict] = {}
         self.mode = "auto"
+        self.probes: dict = {}  # navn -> async kontrol, sættes af main
         self.alerts: dict[str, dict] = {}
         self.jobs: set[asyncio.Task] = set()
         self.usage_file, self.ok_file = settings.DATA_DIR / "usage.json", settings.DATA_DIR / "approved.json"
@@ -117,6 +121,10 @@ class Core:
 
     async def relay(self, msg: dict):
         """Kommandoer til kloden, også fra Echo Dot'en: skift visning, så kloden kan ses."""
+        d = msg.get("data") or {}
+        spot = d if "lat" in d and "name" in d else d.get("spot")
+        if spot:
+            await self.cast(type="dest", dest={k: spot.get(k) for k in ("name", "lat", "lon", "country", "km", "time", "temp", "sky", "wind", "trip")})
         if msg.get("origin") != "kerne" and msg["action"] not in ("besked", "stop"):
             await self.cast(type="show", view="verden", text=msg["text"], origin="Jarvis")
 
@@ -140,7 +148,7 @@ class Core:
     async def join(self, sock: WebSocket):
         s = Screen(sock)
         self.screens[s.id] = s
-        await s.send(type="hello", id=s.id, alerts=list(self.alerts.values()), mode=self.mode, usage=self.today())
+        await s.send(type="hello", id=s.id, alerts=list(self.alerts.values()), mode=self.mode, usage=self.today(), user=self.o["user_name"])
         try:
             while True:
                 m = json.loads(await sock.receive_text())
@@ -252,6 +260,9 @@ class Core:
         if view == "hus":
             h = d.house()
             return h, d.say_house(h)
+        if view == "sikkerhed":
+            x = self.data.home.security()
+            return x, d.say_security(x)
         if view == "musik":
             m = d.music(self.speakers())
             return m, d.say_music(m)
@@ -277,9 +288,35 @@ class Core:
             return await self.system(), ("Alle hovedsystemer svarer." if self.ha.connected else "Home Assistant er ikke forbundet.")
         return {}, "Træk en STL- eller GLB-fil ind på skærmen, så viser jeg den som hologram."
 
+    @staticmethod
+    def host() -> dict:
+        """Serverens egen belastning. Ukendte værdier udelades."""
+        out: dict = {"uptime": round(time.time() - STARTED)}
+        try:
+            out["cpu"] = min(100, round(os.getloadavg()[0] / (os.cpu_count() or 1) * 100))
+            mem = {a: int(b.split()[0]) for a, _, b in (x.partition(":") for x in Path("/proc/meminfo").read_text().splitlines()) if a in ("MemTotal", "MemAvailable")}
+            out |= {"ram": round(100 - mem["MemAvailable"] / mem["MemTotal"] * 100), "ram_gb": round(mem["MemTotal"] / 1048576)}
+        except (OSError, KeyError, ValueError):
+            pass
+        return out
+
+    async def nodes(self) -> list[dict]:
+        """Yggdrasils knuder. En knude er kun tændt, hvis forbindelsen er bekræftet lige nu."""
+        up = lambda e: bool(e) and self.ha.states.get(e, {}).get("state") not in (None, "unavailable")
+        out = [{"name": "Home Assistant", "ok": self.ha.connected}]
+        out += [{"name": self.label(a), "ok": up(a)} for a in (self.o["conversation_agent"], self.o["conversation_agent_2"]) if a]
+        out += [{"name": n, "ok": bool(await f())} for n, f in self.probes.items()]
+        if "binary_sensor.jarvis_pc" in self.ha.states:
+            out.append({"name": "Windows-pc", "ok": self.ha.states["binary_sensor.jarvis_pc"]["state"] == "on"})
+        out += [{"name": "Stemme", "ok": up(self.o["tts_entity"])}, {"name": "Talegenkendelse", "ok": up(self.o["stt_entity"])},
+                {"name": "Sonos", "ok": any(self.ha.platform_of.get(e) == "sonos" and s["state"] != "unavailable" for e, s in self.ha.states.items() if e.startswith("media_player."))},
+                {"name": "Kalender", "ok": any(up(c) for c in self.o["calendars"])}, {"name": "Mail", "ok": self.data.mail()["connected"]}]
+        have = {n["name"] for n in out}
+        return out + [{"name": k, "ok": v["ok"]} for k, v in self.src.c.health.items() if k not in have and " via " not in k][:5]
+
     async def system(self) -> dict:
         agent, two = self.o["conversation_agent"], self.o["conversation_agent_2"]
-        return {"ha": {"ok": self.ha.connected, "version": self.ha.config.get("version"), "entities": len(self.ha.states)},
+        return {"host": self.host(), "nodes": await self.nodes(), "ha": {"ok": self.ha.connected, "version": self.ha.config.get("version"), "entities": len(self.ha.states)},
                 "ai": [{"name": self.label(a), "ok": bool(self.data.state(a) or self.ha.states.get(a, {}).get("state") == "unknown")} for a in (agent, two) if a],
                 "mode": self.mode, "usage": self.today(), "sources": self.src.c.health,
                 "links": {"kalender": bool([c for c in self.o["calendars"] if c in self.ha.states]), "mail": self.data.mail()["connected"], "arbejdskalender": bool(self.o["work_calendars"]),
@@ -396,7 +433,7 @@ class Core:
         await self.ha.service("todo", "add_item", {"item": item}, {"entity_id": hit})
         data, _ = await self.view("opgaver")
         await s.send(type="show", view="opgaver", data=data, text="")
-        await s.send(type="say", text=f"{item} står nu på {self.data.name(hit)}.")
+        await s.send(type="say", text=f"{item} står nu på {self.data.name(hit)}.", done=True)
         return True
 
     # ---------- AI ----------

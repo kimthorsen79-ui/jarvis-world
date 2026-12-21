@@ -5,6 +5,8 @@ from . import places
 from .ha import HomeAssistant
 
 BAD = {"unavailable", "unknown", None, ""}
+OPEN = ("window", "door", "opening", "garage_door")
+ALARM = {"disarmed": "frakoblet", "armed_away": "tilkoblet, ude", "armed_home": "tilkoblet, hjemme", "armed_night": "tilkoblet, nat", "arming": "tilkobler", "pending": "afventer", "triggered": "UDLØST"}
 
 
 class Home:
@@ -75,6 +77,54 @@ class Home:
             "power": self._value("power_entity"), "energy_today": self._value("energy_today_entity"),
             "price": self._value("price_entity"), "cost_today": self._value("cost_today_entity"), "water": self._value("water_entity"),
         }
+
+    def floors(self) -> list[dict]:
+        """Etager og rum til det skematiske husbillede. Kun rum med noget at vise."""
+        rooms: dict[str, dict] = {}
+
+        def room(eid):
+            name = self.ha.area_of.get(eid)
+            return rooms.setdefault(name, {"name": name, "temp": None, "target": None, "heating": False, "lights": 0, "open": 0}) if name in self.ha.floor_of else None
+        for eid, s, a in self._all("climate"):
+            r = room(eid)
+            if r and a.get("current_temperature") is not None:
+                r.update(temp=a["current_temperature"], target=a.get("temperature"), heating=r["heating"] or a.get("hvac_action") == "heating")
+        for eid, s, a in self._all("sensor"):
+            if a.get("device_class") == "temperature" and s["state"] not in BAD and a.get("unit_of_measurement") == "°C" and self.ha.area_of.get(eid):
+                r = room(eid)
+                if r and r["temp"] is None:
+                    try:
+                        r["temp"] = v if -20 < (v := float(s["state"])) < 45 else None
+                    except ValueError:
+                        pass
+        for eid, s, a in self._all("light"):
+            r = room(eid)
+            if r and s["state"] == "on" and not a.get("entity_id"):  # grupper tælles ikke med
+                r["lights"] += 1
+        for eid, s, a in self._all("binary_sensor"):
+            if a.get("device_class") in OPEN and s["state"] == "on" and (r := room(eid)):
+                r["open"] += 1
+        out = [{"name": f["name"], "level": f["level"], "rooms": sorted((r for r in rooms.values() if self.ha.floor_of[r["name"]] == k and (r["temp"] is not None or r["lights"] or r["open"])), key=lambda r: r["name"])}
+               for k, f in self.ha.floors.items() if f.get("level") is not None]
+        return sorted((f for f in out if f["rooms"]), key=lambda f: -f["level"])
+
+    def security(self) -> dict:
+        """Sikkerhed, kun læsning. Kameraer er husets egne; billederne hentes først, når visningen er åben."""
+        s = self.summary()
+        now, events = datetime.now().astimezone(), []
+        missing = sum(1 for _, x, a in self._all("binary_sensor") if a.get("device_class") in (*OPEN, "smoke") and x["state"] in BAD)
+        for eid, x, a in [*self._all("binary_sensor"), *self._all("alarm_control_panel")]:
+            dc, at = a.get("device_class"), x.get("last_changed")
+            if x["state"] in BAD or not at or not (dc in (*OPEN, "smoke") or eid.startswith("alarm")):
+                continue
+            t = datetime.fromisoformat(at)
+            if (now - t).total_seconds() > 86400:
+                continue
+            word = {"on": "røg", "off": "ingen røg"}.get(x["state"]) if dc == "smoke" else {"on": "åbnet", "off": "lukket"}.get(x["state"]) if dc else ALARM.get(x["state"], x["state"])
+            events.append({"text": f"{a.get('friendly_name', eid)}: {word}", "t": t.isoformat()})
+        events.sort(key=lambda e: e["t"], reverse=True)
+        cams = [{"id": e, "name": a.get("friendly_name", e)} for e, x, a in self._all("camera") if x["state"] not in BAD]
+        return {k: s[k] for k in ("connected", "alarms", "smoke", "openings")} | {"missing": missing, "events": events[:7], "cameras": sorted(cams, key=lambda c: c["name"])}
 
     async def trip(self) -> dict | None:
         """Rejseplanen læses fra det eksisterende rejse-dashboard, så der kun er én sandhed."""

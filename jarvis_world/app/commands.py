@@ -64,7 +64,7 @@ RULES = [
     ("hus", r"\b(husstatus|husets status|status på huset)"),
     ("system", r"\bsystemstatus"),
     ("hjem", r"\b(tilbage til|flyv til|vis( mig)?|gå til)\b.*\b(bornholm|rønne|hjem)\b"),
-    ("verden", r"\b(vis|se|åbn)\b.*\b(verden|jorden|jordkloden|god.?s eye( view)?|command center)\b"),
+    ("verden", r"\b(vis|se|åbn)\b.*\b(verden|jorden|jordkloden|god.?s eye( view)?|command center)\b|\bheimdall?\b"),
     ("sted", r"^(?:flyv til|vis mig|vis|gå til|find|zoom ind på)\s+(?P<t>[\wæøåÆØÅéü .'-]{2,60})$"),
 ]
 NEWS_WORDS = [("bornholm", "bornholm"), ("dansk|danmark", "danmark"), ("tekno", "teknologi"), (r"\bai\b|kunstig", "ai"),
@@ -114,6 +114,11 @@ def parse(text: str) -> tuple[str, str | None] | None:
             hits = [v for k, v in m.groupdict().items() if v]
             return action, (hits[0].strip() if hits else None)
     return None
+
+
+def sky(code: int) -> str:
+    """WMO-vejrkode på dansk."""
+    return next((w for top, w in ((0, "klart"), (2, "let skyet"), (3, "overskyet"), (48, "tåget"), (57, "støvregn"), (67, "regn"), (77, "sne"), (82, "byger"), (86, "snebyger"), (99, "torden")) if code <= top), "")
 
 
 def when(t: float) -> str:
@@ -387,7 +392,33 @@ class Dispatcher:
             r = hits[0]
             spot = {"key": None, "name": r["name"], "lat": r["lat"], "lon": r["lon"], "tz": r["tz"], "country": r["country"],
                     "wide": r["code"].startswith("PCL")}
-        return f"Flyver til {spot['name']}, {round(km(h['lat'], h['lon'], spot['lat'], spot['lon']))} kilometer fra {h['name']}.", spot
+        spot = {**spot, **await self.arrival(spot, h)}
+        extra = f" Klokken er {spot['time']} dér." if spot.get("time") and spot.get("tz") != h["tz"] else ""
+        if spot.get("temp") is not None:
+            extra += f" Det er {round(spot['temp'])} grader{' og ' + spot['sky'] if spot.get('sky') else ''}."
+        return f"Flyver til {spot['name']}, {spot['km']} kilometer fra {h['name']}.{extra}{' ' + spot['trip'] if spot.get('trip') else ''}", spot
+
+    async def arrival(self, spot: dict, h: dict) -> dict:
+        """Oplysninger til ankomsten. Det, der ikke kan hentes, udelades."""
+        out: dict = {"km": round(km(h["lat"], h["lon"], spot["lat"], spot["lon"]))}
+        try:
+            w = (await asyncio.wait_for(self.src.weather_at(spot["lat"], spot["lon"]), 4))["data"]
+            c = w["current"]
+            out |= {"temp": c["temperature_2m"], "wind": c["wind_speed_10m"], "sky": sky(c["weather_code"])}
+            spot = {**spot, "tz": spot.get("tz") or w.get("timezone")}
+        except (SourceError, ConnectionError, TimeoutError, KeyError, TypeError) as err:
+            log.info("Ankomst uden vejr: %s", err)
+        try:
+            out["time"] = f"{datetime.now(ZoneInfo(spot['tz'])):%H.%M}"
+        except (KeyError, ValueError, TypeError):
+            pass
+        try:
+            trip = await asyncio.wait_for(self.home.trip(), 4)
+            if trip and any(spot["name"].lower() in str(d["place"]).lower() for d in trip["days"]):
+                out["trip"] = f"Jeres rejse dertil: {home_mod.countdown(trip['departure'])}."
+        except (SourceError, ConnectionError, RuntimeError, TimeoutError, KeyError, ValueError):
+            pass
+        return out
 
     async def _ferie(self, _):
         trip = await self.home.trip()

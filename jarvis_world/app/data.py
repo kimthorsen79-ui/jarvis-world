@@ -182,7 +182,18 @@ class Data:
 
     # ---------- Hus ----------
     def house(self) -> dict:
-        return self.home.summary()
+        h = self.home.summary()
+        floors = self.home.floors()
+        return {**h, "floors": floors, "lights_on": sum(r["lights"] for f in floors for r in f["rooms"])}
+
+    def say_security(self, s: dict) -> str:
+        if not s["connected"]:
+            return "Home Assistant er ikke forbundet."
+        smoke = [x["name"] for x in s["smoke"] if x["on"]]
+        opened = [o["name"] for o in s["openings"] if o["open"]]
+        return " ".join([f"Røgalarm aktiv: {listed(smoke)}!" if smoke else "Ingen røg." if s["smoke"] else "Røgalarmerne svarer ikke.",
+                         *[f"{a['name']} er {home_mod.ALARM.get(a['state'], a['state'])}." for a in s["alarms"]],
+                         f"Åbent lige nu: {listed(opened[:4])}." if opened else "Alle døre og vinduer med føler er lukket."])
 
     def say_house(self, h: dict) -> str:
         if not h["connected"]:
@@ -202,7 +213,7 @@ class Data:
         for e, s in self.ha.states.items():
             if self.ha.platform_of.get(e) == "sonos" and e.startswith("media_player.") and s["state"] not in BAD:
                 a = s["attributes"]
-                out.append({"id": e if e in ok else None, "name": self.name(e), "state": s["state"], "title": a.get("media_title"), "artist": a.get("media_artist"),
+                out.append({"id": e if e in ok else None, "eid": e, "cover": str(a.get("entity_picture") or "").startswith("/api/media_player_proxy/"), "name": self.name(e), "state": s["state"], "title": a.get("media_title"), "artist": a.get("media_artist"),
                             "volume": a.get("volume_level"), "pos": a.get("media_position"), "dur": a.get("media_duration"), "at": a.get("media_position_updated_at")})
         return {"players": sorted(out, key=lambda p: (p["state"] != "playing", p["id"] is None, p["name"]))}
 
