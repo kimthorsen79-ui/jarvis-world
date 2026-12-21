@@ -10,7 +10,13 @@ God's Eye View (MIT, Bilawal Sidhu), låst til version `ffd7681`, med et dansk J
 
 ## Datakilder, der er tilføjet eller erstattet
 - Skibe: Open Waters AIS for Østersøen. AISStream, som originalen bruger, lukker 31. december 2026.
-- Nyheder: DR, Version2, Standby, BBC (dart og Formel 1, på engelsk) og politiets korte meddelelser fra Bornholm. Vejr og havtemperatur: Open-Meteo. ISS-passager: CelesTrak.
+- Nyheder: DR, Al Jazeera, Version2, Standby, BBC (dart og Formel 1, på engelsk) og politiets korte meddelelser fra Bornholm. Vejr og havtemperatur: Open-Meteo. ISS-passager: CelesTrak.
+
+- De seneste 30 dage: Wikipedias dagsoversigt, hvor hvert punkt henviser til et medie. Claude vælger og oversætter højst én gang i døgnet. Kilde og dato kommer altid fra originalen.
+- Jorden om natten: NASA Black Marble 2016 (satellitkort, ikke live).
+
+## Til den, der retter i koden
+Version 3.4.0 er rettet direkte i `static/bridge.js` og `static/shim.js`. Hent altid den nyeste kode herfra, før du bygger en ny version, ellers forsvinder ændringerne.
 
 ## Nøgler (valgfri)
 - `opensky_client_id` og `opensky_client_secret`: gratis konto, som giver hyppigere flydata for hele verden.
