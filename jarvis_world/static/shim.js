@@ -2,6 +2,11 @@
 (() => {
   const base = document.currentScript.dataset.base || '';
   window.__JWC_BASE = base;
+  try {
+    const k = 'gev:library:v1', id = 'nasa-black-marble', s = JSON.parse(localStorage.getItem(k) || '{}');
+    const added = Array.isArray(s.added) ? s.added : [], on = Array.isArray(s.on) ? s.on.filter((x) => x !== id) : [];
+    localStorage.setItem(k, JSON.stringify({ added: added.includes(id) ? added : [...added, id], on }));
+  } catch { /* privat vindue: natkortet kan så ikke vises */ }
   if (!base) return;
   const fix = (u) => {
     if (typeof u !== 'string' && !(u instanceof URL)) return u;

@@ -9183,11 +9183,11 @@ async function tt(e) {
 		lon: 30
 	}, 95e5);
 }
-async function O(e, t) {
+async function O(e, t, q = !1) {
 	let n = ++xe;
-	C.getState().open("nyheder"), await T("clear_annotations");
+	q ? C.setState({ panel: null }) : C.getState().open("nyheder"), await T("clear_annotations");
 	for (let [r, i] of e.entries()) {
-		if (!Se(n) || (C.setState({ tour: `Nyhed ${r + 1} af ${e.length}: ${i.title}` }), i.place && (await T("fly_to_location", {
+		if (!Se(n) || (C.setState({ tour: `Nyhed ${r + 1} af ${e.length}: ${i.title} · ${i.source}${i.t ? " · " + new Date(i.t * 1e3).toLocaleString("da-DK", q ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}` }), i.place && (await T("fly_to_location", {
 			latitude: i.place.lat,
 			longitude: i.place.lon,
 			rangeM: i.place.wide ? 18e5 : 9e4
@@ -9242,7 +9242,52 @@ async function nt() {
 		await T("clear_annotations"), await ye(t, 45e3);
 	}, 3e3), await T("set_visual_style", { style: "normal" }), Se(e) && C.setState({ tour: null }), C.setState({ privacy: n });
 }
+// JARVIS Ultimate 3.4: filtre og natkort gennem originalens egen lagstyring.
+var DM = () => de.__godsEyeView?.dataManager, NIGHT = "lib-nasa-black-marble", nightOn = !1, flightCodes = !1, satOnly = !1;
+async function setNight(e) {
+	if (!e && !nightOn) return;
+	let t = DM();
+	for (let n = 0; e && n < 20 && !t?.layers?.has?.(NIGHT); n++) await fe(500), t = DM();
+	if (!t?.layers?.has?.(NIGHT)) throw Error("NASAs natkort er ikke klar endnu.");
+	await t.setEnabled(NIGHT, e, { origin: "user" }), nightOn = e;
+}
+async function setSats(e) {
+	if (!e && !satOnly) return;
+	let t = {
+		stations: !0,
+		imaging: !0,
+		nav: !0,
+		telecom: !0,
+		starlink: !1,
+		probes: !0,
+		debris: !0,
+		classified: !0
+	};
+	if (e) for (let n of Object.keys(t)) t[n] = n === e;
+	if (DM()?.setLayerParams("satellites", { classes: t }, { origin: "user" }) === !1) throw Error("Satellitfilteret kunne ikke sættes.");
+	satOnly = !!e;
+}
+async function clearFlights() {
+	flightCodes && (flightCodes = !1, await T("filter_flights", { action: "clear" }));
+}
+async function camsAt(e, t) {
+	if (await ye(e, e.key === "goldengate" ? 4e3 : 14e3), t) return T("control_cctv", { action: "disable" });
+	await w("control_cctv", { action: "enable" }), await fe(4e3);
+	let n = D;
+	for (let e = 0; e < 4; e++) {
+		if (n !== D) return;
+		if (await T("control_cctv", { action: "nearest" })) return;
+		await fe(2500);
+	}
+}
 var rt = /* @__PURE__ */ new Set([
+	"flyselskab",
+	"starlink",
+	"gps",
+	"vejrsatellitter",
+	"nat",
+	"nyhedssted",
+	"nyheder30",
 	"sted",
 	"fly",
 	"militaer",
@@ -9262,11 +9307,30 @@ async function it(e, t, n) {
 		"nyhedsrejse",
 		"stop"
 	].includes(e) && r.tour && (xe++, C.setState({ tour: null }));
+	if (e === "besked") return;
 	let a = ++D;
+	["zoom_ind", "zoom_ud", "natsyn", "termisk", "nat"].includes(e) || await setNight(!1).catch(() => null);
+	["fly", "verden", "hjem", "stop", "foelg_fly", "cockpit"].includes(e) && !(flightCodes && ["foelg_fly", "cockpit"].includes(e)) && await clearFlights();
+	["satellitter", "iss", "verden", "stop"].includes(e) && await setSats(null).catch(() => null);
 	switch (rt.has(e) && await T("control_cockpit", { action: "exit" }), e) {
 		case "verden": return await T("control_cockpit", { action: "exit" }), await T("stop_tracking"), w("zoom_to_globe");
 		case "hjem": return await T("control_cockpit", { action: "exit" }), await T("stop_tracking"), ye(i, 45e3);
-		case "fly": return await T("stop_tracking"), await _e("flights"), ye(i, 38e4);
+		case "fly": return await T("stop_tracking"), await _e("flights"), ye(t.spot ?? i, t.spot ? 24e4 : 38e4);
+		case "flyselskab": return await T("stop_tracking"), await _e("flights"), await w("filter_flights", {
+			action: "set",
+			airlines: t.codes
+		}), flightCodes = !0, ye({
+			lat: 44,
+			lon: 25
+		}, 62e5);
+		case "starlink":
+		case "gps":
+		case "vejrsatellitter": return await T("stop_tracking"), await _e("satellites"), await setSats({
+			starlink: "starlink",
+			gps: "nav",
+			vejrsatellitter: "imaging"
+		}[e]), w("zoom_to_globe");
+		case "nat": return await T("stop_tracking"), await T("set_visual_style", { style: "normal" }), await setNight(!0), t.spot ? ye(t.spot, 18e4) : w("zoom_to_globe");
 		case "militaer": return await _e("military"), w("zoom_to_globe");
 		case "foelg_fly": return Ee(t.aircraft);
 		case "cockpit": return et(t.aircraft);
@@ -9285,10 +9349,10 @@ async function it(e, t, n) {
 				}
 			}
 			return;
-		case "satellitter": return await _e("satellites"), w("zoom_to_globe");
+		case "satellitter": return await T("stop_tracking"), await _e("satellites"), t.spot ? ye(t.spot, 42e5) : w("zoom_to_globe");
 		case "skibe": return await T("control_cockpit", { action: "exit" }), await T("stop_tracking"), await _e("ais-live-vessels"), ye(i, 13e4);
 		case "jordskaelv": return await _e("earthquakes"), w("zoom_to_globe");
-		case "kameraer": return t.target && await w("fly_to_location", { query: t.target }), w("control_cctv", { action: "enable" });
+		case "kameraer": return await T("stop_tracking"), t.spot ? camsAt(t.spot, t.none) : w("control_cctv", { action: "enable" });
 		case "natsyn": return w("set_visual_style", { style: "surveillance" });
 		case "termisk": return w("set_visual_style", { style: "thermal" });
 		case "normal": return w("set_visual_style", { style: "normal" });
@@ -9310,6 +9374,13 @@ async function it(e, t, n) {
 		case "nyhedsrejse":
 			O(t.stories, n);
 			return;
+		case "nyhedssted":
+		case "nyheder30":
+			if (await T("stop_tracking"), t.stories?.length) {
+				O(t.stories, n, !0);
+				return;
+			}
+			return t.spot && ye(t.spot, t.spot.wide ? 18e5 : 9e4);
 		case "hus": return r.open("hus");
 		case "system": return r.open("system");
 		case "godmorgen": return await _e("flights"), ye(i, 16e4);
@@ -9348,7 +9419,7 @@ async function st(e, t = !1) {
 		at = n.conversation_id ?? at, C.setState({
 			reply: n.text,
 			jarvis: n.ok ? "klar" : "fejl"
-		}), t && C.getState().voice && n.text && n.action !== "nyhedsrejse" && await lt(n.text);
+		}), t && C.getState().voice && n.text && !["nyhedsrejse", "nyhedssted", "nyheder30"].includes(n.action) && await lt(n.text);
 	} catch (e) {
 		C.setState({
 			reply: e.message,
@@ -10091,6 +10162,10 @@ var bn = [
 	["natsyn", "Nattesyn"],
 	["termisk", "Termisk"],
 	["normal", "Normal"],
+	["starlink", "Starlink"],
+	["gps", "GPS"],
+	["nat", "Jorden om natten"],
+	["nyheder30", "Seneste 30 dage"],
 	["verden", "Hele jorden"],
 	["demo", "Demo"]
 ];
