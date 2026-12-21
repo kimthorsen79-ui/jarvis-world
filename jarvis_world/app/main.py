@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from . import VERSION, orbit, settings, wake
 from .gev import GodsEye
 from .cache import Cache, SourceError
-from .commands import ACTIONS, STARTED, Dispatcher, parse
+from .commands import ACTIONS, STARTED, Dispatcher, parse, without_name
 from .ha import HomeAssistant
 from .home import Home
 from .mqtt import Mqtt
@@ -240,7 +240,7 @@ async def listen(request: Request):
     if r.status_code != 200:
         raise SourceError(f"Talegenkendelse: HTTP {r.status_code}")
     d = r.json()
-    return {"text": d.get("text") if d.get("result") == "success" else None}
+    return {"text": without_name(d.get("text") or "") if d.get("result") == "success" else None}
 
 
 class Speech(BaseModel):

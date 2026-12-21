@@ -61,9 +61,17 @@ NEWS_WORDS = [("bornholm", "bornholm"), ("dansk|danmark", "danmark"), ("tekno", 
 QUESTION = re.compile(r"^(hvad|hvem|hvor|hvornår|hvorfor|hvordan|hvilke|er der|er det|kan du|tænd|sluk|skru|sæt(?! mig)|spil)\b")
 
 
+# Dansk talegenkendelse skriver ofte navnet som "jobvis", "Job, hvis" eller lignende.
+NAME = re.compile(r"^\W*(?:(?:hey|hej|hi|ej|ja|er)\b\W*)?(?:j[aoeæøå]\w{0,3}?\W*h?[vf]i[sz]?|jarv|jar|job)\b\W*", re.I)
+
+
+def without_name(text: str) -> str:
+    return NAME.sub("", text, count=1).strip()
+
+
 def parse(text: str) -> tuple[str, str | None] | None:
     """Genkender danske kommandoer lokalt. None betyder, at Jarvis (Claude) skal svare."""
-    t = re.sub(r"^\s*(hey |hej )?jarvis[\s,.:!]*", "", text.strip().lower()).rstrip(" .!?")
+    t = without_name(text.strip().lower()).rstrip(" .!?")
     if QUESTION.match(t):
         return None
     for action, rx in RULES:
