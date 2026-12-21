@@ -225,7 +225,7 @@ class Dispatcher:
         cat = target if target in self.src.NEWS else "verden"
         n = await self.src.news(cat, "24h")
         top = ". ".join(f"{i['title']} ({i['source']})" for i in n["items"][:4])
-        return (f"{n['label']}: {top}." if top else f"Der er ingen nyheder i {n['label']} det seneste døgn."), {"category": cat}
+        return (f"{n['label']}{', seneste uge' if n['widened'] else ''}: {top}." if top else f"Der er ingen nyheder i {n['label']} det seneste døgn."), {"category": cat}
 
     async def _vejr(self, _):
         h = self.home.location()

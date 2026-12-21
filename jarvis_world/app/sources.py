@@ -312,28 +312,36 @@ class Sources:
     # ---------- Nyheder ----------
     GN = "https://news.google.com/rss"
     LOC = "hl=da&gl=DK&ceid=DK:da"
+    DR = "https://www.dr.dk/nyheder/service/feeds/"
+    V2 = "https://www.version2.dk/rss"
+    # Faste kilder først. Google Nyheder er kun et supplement, fordi den ofte afviser med HTTP 429.
+    # "adresse|mønster" beholder kun historier, hvor overskrift eller resumé passer på mønstret.
     NEWS = {
-        "verden": ("Verden", ["https://www.dr.dk/nyheder/service/feeds/udland", "topic:WORLD"]),
-        "danmark": ("Danmark", ["https://www.dr.dk/nyheder/service/feeds/indland", "topic:NATION"]),
-        "bornholm": ("Bornholm", ["q:Bornholm"]),
-        "teknologi": ("Teknologi", ["topic:TECHNOLOGY"]),
-        "ai": ("AI", ['q:"kunstig intelligens"']),
-        "okonomi": ("Økonomi", ["https://www.dr.dk/nyheder/service/feeds/penge", "topic:BUSINESS"]),
-        "rejser": ("Rejser", ["q:rejser OR flyrejser OR charterferie"]),
-        "f1": ("Formel 1", ['q:"Formel 1"']),
-        "dart": ("Dart", ["q:dart PDC OR dartturnering"]),
-        "vejr": ("Vejr", ["q:vejret DMI"]),
+        "verden": ("Verden", [DR + "udland", "topic:WORLD"]),
+        "danmark": ("Danmark", [DR + "indland", "topic:NATION"]),
+        "bornholm": ("Bornholm", [DR + "regionale/bornholm", "https://via.ritzau.dk/rss/short-messages/latest?publisherId=90799", "q:Bornholm"]),
+        "teknologi": ("Teknologi", [V2, DR + "viden", "topic:TECHNOLOGY"]),
+        "ai": ("AI", [V2 + r"|\bAI\b|kunstig intelligens|chatbot|sprogmodel", DR + r"viden|\bAI\b|kunstig intelligens|chatbot", 'q:"kunstig intelligens"']),
+        "okonomi": ("Økonomi", [DR + "penge", "topic:BUSINESS"]),
+        "rejser": ("Rejser", ["https://standby.dk/feed/", "q:rejser OR flyrejser OR charterferie"]),
+        "f1": ("Formel 1", [DR + r"sporten|formel 1|\bF1\b|grand prix", "https://feeds.bbci.co.uk/sport/formula1/rss.xml", 'q:"Formel 1"']),
+        "dart": ("Dart", [DR + r"sporten|\bdart", "https://feeds.bbci.co.uk/sport/darts/rss.xml", "q:dart PDC OR dartturnering"]),
+        "vejr": ("Vejr", [DR + "vejret", "q:vejret DMI"]),
     }
+    FEED_NAMES = {"www.dr.dk": "DR", "www.version2.dk": "Version2", "standby.dk": "Standby", "feeds.bbci.co.uk": "BBC", "via.ritzau.dk": "Bornholms Politi"}
     PERIODS = {"1h": 1, "24h": 24, "7d": 168, "30d": 720}
 
     async def _feed(self, spec: str, period: str) -> list[dict]:
+        ttl, want = 600, ""
         when = {"1h": "1h", "24h": "1d", "7d": "7d", "30d": "30d"}[period]
         if spec.startswith("topic:"):
-            url, src = f"{self.GN}/headlines/section/topic/{spec[6:]}?{self.LOC}", "Google Nyheder"
+            url, src, ttl = f"{self.GN}/headlines/section/topic/{spec[6:]}?{self.LOC}", "Google Nyheder", 1800
         elif spec.startswith("q:"):
             url, src = f"{self.GN}/search?q={quote(spec[2:] + ' when:' + when)}&{self.LOC}", "Google Nyheder"
+            ttl = 1800
         else:
-            url, src = spec, "DR"
+            url, _, want = spec.partition("|")
+            src = self.FEED_NAMES[urlsplit(url).netloc]
 
         async def fetch():
             root = ElementTree.fromstring(await self._get(url))
@@ -347,12 +355,13 @@ class Sources:
                 except (ValueError, TypeError):
                     continue
                 name = (it.findtext("source") or src).strip()
-                if name != "DR" and title.endswith(f" - {name}"):
+                if src == "Google Nyheder" and title.endswith(f" - {name}"):
                     title = title[: -len(name) - 3]
-                desc = re.sub(r"<[^>]+>|&nbsp;", " ", it.findtext("description") or "") if src == "DR" else ""
+                desc = re.sub(r"<[^>]+>|&nbsp;", " ", it.findtext("description") or "") if src != "Google Nyheder" else ""
                 out.append({"title": title, "url": link, "t": ts, "source": name, "text": re.sub(r"\s+", " ", desc).strip()[:300]})
             return out
-        return (await self.c.get(f"rss:{url}", 600, fetch, source=src, max_stale=6 * 3600))["data"]
+        items = (await self.c.get(f"rss:{url}", ttl, fetch, source=src, max_stale=6 * 3600))["data"]
+        return [i for i in items if re.search(want, f"{i['title']} {i['text']}", re.I)] if want else items
 
     async def news(self, cat: str, period: str) -> dict:
         label, specs = self.NEWS[cat]
@@ -362,15 +371,19 @@ class Sources:
                 items += await self._feed(spec, period)
             except SourceError as err:
                 errors.append(str(err))
-        if not items and errors:
-            raise SourceError("; ".join(errors))
+        if not items and len(errors) == len(specs):
+            raise SourceError("nyhedskilderne svarer ikke")
         cut, seen, out = time.time() - self.PERIODS[period] * 3600, set(), []
+        # Små emner har ikke nyt hver dag. Så vises den seneste uge, og det siges tydeligt.
+        widened = period == "24h" and bool(items) and max(i["t"] for i in items) < cut
+        if widened:
+            cut = time.time() - 168 * 3600
         for it in sorted(items, key=lambda x: -x["t"]):
             key = re.sub(r"\W", "", it["title"].lower())[:60]
             if it["t"] >= cut and key not in seen:
                 seen.add(key)
                 out.append(it)
-        return {"category": cat, "label": label, "period": period, "items": out[:40], "errors": errors, "fetched_at": time.time()}
+        return {"category": cat, "label": label, "period": period, "items": out[:40], "widened": widened, "errors": errors, "fetched_at": time.time()}
 
 
 def yesterday(days: int = 1) -> str:
