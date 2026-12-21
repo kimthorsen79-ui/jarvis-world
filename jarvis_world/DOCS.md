@@ -24,3 +24,6 @@ Scriptet `script.jarvis_verden` sender hændelsen `jarvis_world_command` og vent
 1. Afinstaller appen under Indstillinger, Apps.
 2. Slet scriptet `jarvis_verden`.
 Intet andet i Home Assistant er ændret. Backuppen "Før JARVIS World Command Center 3.0" fra 21. december 2026 kan gendannes under Indstillinger, System, Backup.
+
+## Tal uden at trykke
+Kræver appen openWakeWord. Åbn JARVIS øverst på siden, og slå **Lyt efter "Hey Jarvis"** til. Valget huskes i den enkelte browser. Mikrofonen er åben, så længe siden er åben. Lyden går kun til openWakeWord på din egen Home Assistant, indtil ordet høres. Derefter sendes kommandoen til den valgte talegenkendelse. Kræver https.
