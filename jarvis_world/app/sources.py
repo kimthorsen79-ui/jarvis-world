@@ -326,7 +326,7 @@ class Sources:
         "dart": ("Dart", [DR + r"sporten|\bdart", "https://feeds.bbci.co.uk/sport/darts/rss.xml|^(?!.*podcast)"]),
         "vejr": ("Vejr", [DR + "vejret"]),
     }
-    FEED_NAMES = {"www.dr.dk": "DR", "www.version2.dk": "Version2", "standby.dk": "Standby", "feeds.bbci.co.uk": "BBC", "via.ritzau.dk": "Bornholms Politi"}
+    FEED_NAMES = {"www.dr.dk": "DR", "www.version2.dk": "Version2", "www.aljazeera.com": "Al Jazeera", "standby.dk": "Standby", "feeds.bbci.co.uk": "BBC", "via.ritzau.dk": "Bornholms Politi"}
     PERIODS = {"1h": 1, "24h": 24, "7d": 168, "30d": 720}
 
     async def _feed(self, spec: str) -> list[dict]:
@@ -350,6 +350,49 @@ class Sources:
         items = (await self.c.get(f"rss:{url}", 600, fetch, source=src, max_stale=6 * 3600))["data"]
         return [i for i in items if re.search(want, f"{i['title']} {i['text']}", re.I)] if want else items
 
+    async def world_month(self) -> list[dict]:
+        """De seneste 30 dage fra Wikipedias dagsoversigt, hvor hvert punkt henviser til et navngivet medie."""
+        today = datetime.now(timezone.utc)
+        days = [today - timedelta(days=n) for n in range(30)]
+
+        async def fetch():
+            titles = "|".join(f"Portal:Current events/{d:%Y} {d:%B} {d.day}" for d in days)
+            d = await self._json("https://en.wikipedia.org/w/api.php?" + urlencode({
+                "action": "query", "prop": "revisions", "rvprop": "content", "rvslots": "main", "format": "json", "formatversion": 2, "titles": titles}), timeout=40)
+            out = []
+            for p in d["query"]["pages"]:
+                if not p.get("missing"):
+                    out += wiki_events(p["title"], p["revisions"][0]["slots"]["main"]["content"])
+            if not out:
+                raise SourceError("Tomt svar fra Wikipedia", 600)
+            return sorted(out, key=lambda i: -i["t"])
+        return (await self.c.get("wikimaaned", 6 * 3600, fetch, source="Wikipedia", persist=True, max_stale=3 * 86400))["data"]
+
+    ABOUT = [DR + "udland", DR + "indland", DR + "penge", "https://www.aljazeera.com/xml/rss/all.xml", "https://standby.dk/feed/"]
+
+    async def news_about(self, words: list[str]) -> list[dict]:
+        """Nyheder, der nævner stedet: først aktuelle feeds, derefter de seneste 30 dage fra Wikipedia. Nyeste først."""
+        rx = re.compile(r"(?<!\w)(" + "|".join(sorted({re.escape(w) for w in words if len(w) > 2}, key=len, reverse=True)) + ")", re.I)
+        items, failed = [], 0
+        for spec in self.ABOUT:
+            try:
+                items += await self._feed(spec)
+            except SourceError:
+                failed += 1
+        try:
+            items += await self.world_month()
+        except SourceError:
+            failed += 1
+        if failed > len(self.ABOUT):
+            raise SourceError("nyhedskilderne svarer ikke")
+        cut, seen, out = time.time() - 30 * 86400, set(), []
+        for i in sorted(items, key=lambda x: -x["t"]):
+            key = re.sub(r"\W", "", i["title"].lower())[:60]
+            if i["t"] >= cut and key not in seen and rx.search(f"{i['title']} {i['text']}"):
+                seen.add(key)
+                out.append(i)
+        return out
+
     async def news(self, cat: str, period: str) -> dict:
         label, specs = self.NEWS[cat]
         items, errors = [], []
@@ -371,6 +414,30 @@ class Sources:
                 seen.add(key)
                 out.append(it)
         return {"category": cat, "label": label, "period": period, "items": out[:40], "widened": widened, "errors": errors, "fetched_at": time.time()}
+
+
+def wiki_events(title: str, text: str) -> list[dict]:
+    """Punkter med mindst ét navngivet medie. Overordnede punkter uden kilde er kun overskrifter og springes over."""
+    try:
+        day = datetime.strptime(title.split("/", 1)[1], "%Y %B %d").replace(hour=12, tzinfo=timezone.utc).timestamp()
+    except (IndexError, ValueError):
+        return []
+    out = []
+    for line in text.splitlines():
+        m = re.match(r"^\*+\s*(.+)$", line)
+        if not m:
+            continue
+        refs = re.findall(r"\[(https?://[^\s\]]+)\s+\(?'*([^\]]*?)'*\)?\]", m.group(1))
+        if not refs:
+            continue
+        t = re.sub(r"\[https?://[^\]]+\]", "", m.group(1))
+        t = re.sub(r"<ref.*?(/>|</ref>)|<!--.*?-->|\{\{[^{}]*\}\}", "", t)
+        t = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", t).replace("'" * 3, "").replace("'" * 2, "")
+        t = re.sub(r"\s+", " ", t).strip()
+        if len(t) > 25:
+            src = refs[0][1].strip("' ") or urlsplit(refs[0][0]).netloc
+            out.append({"title": t[:300], "url": refs[0][0], "t": min(day, time.time()), "source": f"{src} via Wikipedia", "text": ""})
+    return out
 
 
 def yesterday(days: int = 1) -> str:

@@ -14,8 +14,13 @@ PLACES = {
     "dubaimall": ("Dubai Mall", 25.1972, 55.2797, "Asia/Dubai", ["dubai mall", "dubai fountain"]),
     "globalvillage": ("Global Village", 25.0717, 55.3084, "Asia/Dubai", ["global village"]),
     "ferrariworld": ("Ferrari World", 24.4844, 54.6077, "Asia/Dubai", ["ferrari world"]),
+    "goldengate": ("Golden Gate Bridge", 37.8199, -122.4783, "America/Los_Angeles", ["golden gate"]),
     "seaworld": ("SeaWorld Abu Dhabi", 24.4858, 54.6188, "Asia/Dubai", ["seaworld"]),
 }
+
+
+# Navne, som nyheder på engelsk bruger om stedet.
+ALIASES = {"dubai": ["Emirates", "Emirati", "Emirater", "UAE"], "abu dhabi": ["Emirates", "Emirati", "Emirater", "UAE"], "københavn": ["Copenhagen"]}
 
 
 def as_dict(key: str) -> dict:
