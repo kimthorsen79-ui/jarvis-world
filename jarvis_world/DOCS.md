@@ -13,7 +13,7 @@ Den har ingen funktion til låse, alarm, SOS, køb eller afsendelse af mail. Mus
 ## Indstillinger
 - `calendars`, `work_calendars`, `todo_lists`, `kpi_entities`: det, der må vises. Arbejde og privat holdes adskilt.
 - `scenes`: scener og scripts, der må startes. Hver godkendes på skærmen første gang.
-- `conversation_agent_2`: AI nummer to. I automatisk valg får den kun almene spørgsmål uden personlige ord. `ai_daily_limit`: loft pr. døgn for kernens AI-spørgsmål (0 = intet loft).
+- `conversation_agent_2`: AI nummer to. I automatisk valg er den reserve og får kun almene spørgsmål uden personlige ord. `ai_daily_limit`: loft pr. døgn for kernens AI-spørgsmål (0 = intet loft).
 - `water_entity`, `heat_entity`: målere, når de findes.
 - **Mail:** tilføj integrationen IMAP i Home Assistant. Nye mails holdes kun i hukommelsen.
 - **Skærme:** tilføj `?skaerm=tv` til adressen for en ren visningsskærm uden mikrofon og lyd.
