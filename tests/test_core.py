@@ -83,3 +83,18 @@ def test_budget():
     r = [last(g, "say") for g in run(*["tænd lampen"] * 1)]
     o = H.get(B + "view/system").json()["data"]["usage"]; assert o["used"] <= o["limit"] and o["by"]
 def test_tts(): assert H.get(B + "tts/testtoken.wav").content[:4] == b"RIFF" and H.get(B + "tts/..%2Fx").status_code in (404, 422, 502)
+
+def test_asgard_modules():
+    g = run("Vis sikkerheden")[0]; d = last(g, "show")["data"]; assert last(g, "show")["view"] == "sikkerhed" and [c["name"] for c in d["cameras"]] == ["Baghave", "Skur", "Terrasse"] and "frakoblet" in last(g, "say")["text"], g
+    f = H.get(B + "view/hus").json()["data"]; assert [x["name"] for x in f["floors"]] == ["Loft", "1. sal", "Stueetage", "Kælder"] and f["lights_on"] == 3
+    n = {x["name"]: x["ok"] for x in H.get(B + "view/system").json()["data"]["nodes"]}; assert n["Home Assistant"] and n["Claude"] and n["Windows-pc"] and n["Stemme"] and not n["Mail"]
+    assert H.get(B + "camera/camera.baghave").headers["content-type"] == "image/jpeg" and H.get(B + "cover/media_player.kaelder").status_code == 200
+    for bad in ("camera/camera.fremmed", "camera/light.stue1", "cover/media_player.kokken", "cover/camera.baghave"): assert H.get(B + bad).status_code == 404, bad
+def test_myth_names():
+    for say, view in (("Mjølner", "sikkerhed"), ("Åbn Yggdrasil", "system"), ("Vis Valhalla", "musik"), ("Åbn Asgard", "hus"), ("Vis Odin", "kalender")): assert last(run(say)[0], "show")["view"] == view, say
+def test_destination():
+    g = run("Flyv til Dubai")[0]; d = last(g, "dest")["dest"]; assert last(g, "show")["view"] == "verden" and d["name"] == "Dubai" and d["km"] > 4000 and d["time"], g
+def test_no_sensitive_actions():
+    for q in ("lås op", "deaktiver alarmen", "send en mail"):
+        run(q)
+    bad = {"lock", "alarm_control_panel", "notify", "calendar"}; assert not [c for c in H.get(F + "calls").json() if c[0] in bad and c[1] != "get_events"]

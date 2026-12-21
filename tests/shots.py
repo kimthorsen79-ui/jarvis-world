@@ -1,33 +1,32 @@
-import asyncio, sys, json
+"""Skærmbilleder af rigtige tilstande mod testhuset. shots.py <bredde>x<højde> navn ..."""
+import asyncio, sys, os
 from playwright.async_api import async_playwright
-U = "http://127.0.0.1:8099/jarvis/core"; O = "/home/claude/shots/"
-WARM = """(o)=>{const c=window.__core,r=c.comp.render.bind(c.comp);c.comp.render=()=>{};for(let i=0;i<o.n;i++){if(o.lv)c.u.lv.value=o.lv;c.step(50)}c.comp.render=r;
- if(o.lv){c.u.lv.value=o.lv;const w=c.tw.image.data,b=c.tb.image.data;const s=c.step;for(let i=0;i<256;i++)w[i]=Math.sin(i*.35)*.22*Math.sin(i*.05)+Math.sin(i*.9)*.07;for(let i=0;i<64;i++)b[i]=200*Math.exp(-i/22)*(.6+.4*Math.sin(i));c.tw.needsUpdate=c.tb.needsUpdate=true;c.comp.render()}else c.step(16)}"""
-async def main(names):
+U = "http://127.0.0.1:8099/jarvis/core"; O = os.environ.get("UD", "/home/claude/shots/")
+SAY = {"kalender": "vis min kalender", "energi": "vis energi", "hus": "status på huset", "sikkerhed": "vis sikkerheden", "musik": "vis musik", "opgaver": "vis mine opgaver", "system": "systemstatus", "hygge": "gør huset klar til en hyggelig aften", "mail": "vis mails", "vejr": "hvordan er vejret", "executive": "executive mode"}
+ADV = """([sec,lv])=>{const c=window.__core,r=c.comp.render;c.comp.render=()=>{};for(let i=0;i<sec*20;i++)c.step(50);delete c.comp.render;if(lv)c.u.lv.value=lv;c.step(16)}"""
+async def main(size, names, prof):
+    w, h = map(int, size.split("x"))
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--no-proxy-server"])
-        async def page(w=1600, h=900, q="", **k):
-            pg = await b.new_page(viewport={"width": w, "height": h}, **k); pg.on("pageerror", lambda e: print("FEJL", e)); pg.on("console", lambda m: m.type in ("error", "warning") and "GPU stall" not in m.text and print("KONSOL", m.text[:300]))
-            await pg.add_init_script("window.requestAnimationFrame=()=>0"); await pg.goto(U + q); await pg.wait_for_function("window.__core"); await pg.wait_for_timeout(700); return pg
-        async def wake(pg): await pg.click("text=Start uden mikrofon"); await pg.evaluate("document.exitFullscreen?.().catch(()=>{})"); await pg.wait_for_timeout(300)
-        async def shot(pg, n, warm=60, lv=0): await pg.evaluate(WARM, {"n": warm, "lv": lv}); await pg.screenshot(path=O + n + ".jpg", type="jpeg", quality=88); print(n)
-        if "start" in names: pg = await page(); await shot(pg, "start"); await pg.close()
-        if "core" in names:
-            pg = await page(); await wake(pg); await shot(pg, "idle", 90)
-            await pg.mouse.move(300, 300); await pg.wait_for_timeout(1500); await pg.evaluate("window.__core.phase='taler'"); await shot(pg, "taler", 60, .45)
-            await pg.evaluate("window.__core.phase='analyse'"); await shot(pg, "analyse", 60); await pg.evaluate("window.__core.phase='fejl'"); await shot(pg, "fejl", 60); await pg.close()
-        vs = [n[2:] for n in names if n.startswith("v:")]
-        if vs:
-            pg = await page(); await wake(pg)
-            for v in vs:
-                await pg.keyboard.press("k"); await pg.fill(".cmd input", {"kalender": "vis min kalender", "vejr": "hvordan er vejret", "energi": "vis energi", "hus": "status på huset", "musik": "vis musik", "opgaver": "vis mine opgaver", "mail": "vis mails", "system": "systemstatus", "executive": "executive mode", "hygge": "gør huset klar til en hyggelig aften", "nyheder": "vis nyhederne"}[v]); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(2600); await shot(pg, v, 70)
-                if v == "hygge": await pg.click("text=Afvis")
-            await pg.close()
+        b = await p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--autoplay-policy=no-user-gesture-required", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--no-proxy-server"])
+        pg = await b.new_page(viewport={"width": w, "height": h}); pg.set_default_timeout(200000); pg.on("pageerror", lambda e: print("FEJL", str(e)[:600])); pg.on("console", lambda m: m.type in ("error", "warning") and "GPU stall" not in m.text and print("KONSOL", m.text[:300]))
+        await pg.add_init_script("window.requestAnimationFrame=()=>0;Element.prototype.requestFullscreen=()=>Promise.reject();localStorage.setItem('jarvis.profil','%s');localStorage.setItem('jarvis.voice','0');localStorage.setItem('jarvis.pause','0')" % prof)
+        await pg.goto(U); await pg.wait_for_function("window.__core?.avatar.ready", polling=200)
+        async def adv(s, lv=0): await pg.evaluate(ADV, [s, lv])
+        async def shot(n): await pg.screenshot(path=f"{O}{n}.jpg", type="jpeg", quality=90); print(n, flush=True)
         for n in names:
-            if n.startswith("m:") or n.startswith("i:"):
-                w, h = (390, 844) if n[0] == "m" else (1180, 820); pg = await page(w, h, device_scale_factor=1); await wake(pg)
-                if n[2:] != "core": await pg.evaluate("0"); await pg.mouse.move(200, 300); await pg.keyboard.press("k"); await pg.fill(".cmd input", "vis " + n[2:]); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(2600)
-                else: await pg.mouse.move(200, 300); await pg.wait_for_timeout(1500)
-                await shot(pg, n.replace(":", "_"), 70); print("overløb", await pg.evaluate("document.documentElement.scrollWidth>innerWidth")); await pg.close()
-        await b.close()
-asyncio.run(main(sys.argv[1:]))
+            if n == "start": await adv(4); await pg.wait_for_timeout(4500); await shot(size + "_start"); continue
+            if await pg.query_selector("text=Start uden mikrofon"):
+                await pg.click("text=Start uden mikrofon"); await pg.wait_for_timeout(200)
+                if n == "boot": await adv(.8); await shot(size + "_boot")
+                await pg.keyboard.press("Escape"); await pg.wait_for_timeout(500); await adv(4)
+                if n == "boot": continue
+            if n in SAY:
+                await pg.keyboard.press("k"); await pg.fill(".cmd input", SAY[n]); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(1900); await adv(2.6); await pg.evaluate("0"); await shot(size + "_" + n)
+                if n == "hygge": await pg.click("text=Afvis")
+                await pg.wait_for_timeout(3200); await adv(3); 
+                if n in ("hus",): await shot(size + "_" + n + "_ansigt")
+            elif n == "klar": await adv(1); await shot(size + "_klar")
+            elif n == "menu": await pg.mouse.move(w * .5, h * .2); await pg.wait_for_timeout(1300); await pg.click("text=Indstil"); await pg.wait_for_timeout(500); await adv(.5); await shot(size + "_menu"); await pg.click("text=Skjul")
+            elif n == "rejse": await pg.keyboard.press("k"); await pg.fill(".cmd input", "flyv til Dubai"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(1300); await adv(2.2); await shot(size + "_rejse1"); await pg.wait_for_timeout(1700); await adv(1.1); await shot(size + "_rejse2"); await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400); await adv(4)
+        print("overløb", await pg.evaluate("document.documentElement.scrollWidth>innerWidth")); await b.close()
+asyncio.run(main(sys.argv[1], sys.argv[2:], os.environ.get("PROFIL", "high")))

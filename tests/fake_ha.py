@@ -6,7 +6,7 @@ import uvicorn
 from fastapi import FastAPI, WebSocket, Response, WebSocketDisconnect
 TZ = ZoneInfo("Europe/Copenhagen"); app = FastAPI(); calls = []; sub = {}
 iso = lambda d: d.isoformat()
-def st(e, s, **a): return {"entity_id": e, "state": str(s), "attributes": {"friendly_name": e.split(".")[1].replace("_", " ").capitalize(), **a}, "last_updated": iso(datetime.now(timezone.utc))}
+def st(e, s, **a): return {"entity_id": e, "state": str(s), "attributes": {"friendly_name": e.split(".")[1].replace("_", " ").capitalize(), **a}, "last_updated": iso(datetime.now(timezone.utc)), "last_changed": iso(datetime.now(timezone.utc) - timedelta(minutes=len(e) * 7))}
 def prices(off):
     d = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=off)
     return [{"hour": iso(d + timedelta(hours=h)), "price": round(1.7 + .7 * math.sin((h - 9) / 24 * 12.6) + (.5 if 17 <= h < 21 else 0), 3)} for h in range(24)]
@@ -18,9 +18,13 @@ STATES = [st("weather.hjem", "cloudy", temperature=5.9, humidity=95, wind_speed=
     st("todo.indkobsliste", 1, friendly_name="Indkøbsliste"), st("todo.huskeliste", 3, friendly_name="Huskeliste"), st("script.hygge", "off", friendly_name="Jarvis – hyggelig aften"),
     st("binary_sensor.smoke", "off", device_class="smoke"), st("binary_sensor.window", "on", device_class="window", friendly_name="Køkken topvindue"), st("binary_sensor.door", "off", device_class="door", friendly_name="Hoveddør"),
     st("alarm_control_panel.alarmo", "disarmed"), st("person.kim", "home"), st("person.sine", "not_home"), st("sensor.batteri", 12, device_class="battery", friendly_name="Bevægelsessensor"),
-    st("media_player.kaelder", "playing", friendly_name="Kælder", media_title="Testnummer", media_artist="Testkunstner", volume_level=.3, media_duration=240, media_position=60, media_position_updated_at=iso(datetime.now(timezone.utc))),
-    st("media_player.kokken", "paused", friendly_name="Køkken")] + [st(f"climate.r{i}", "heat", friendly_name=n, current_temperature=t, temperature=g, hvac_action="heating" if t < g else "idle") for i, (n, t, g) in enumerate([("Stor stue", 22, 22), ("Bryggers", 19.4, 20), ("Soveværelse", 18.2, 18), ("Mia", 20.6, 21.5), ("Maja", 20.1, 19), ("Malia", 19.9, 20), ("Badeværelse", 22.4, 22), ("Køkken", 21.3, 21)])]
+    st("media_player.kaelder", "playing", friendly_name="Kælder", entity_picture="/api/media_player_proxy/media_player.kaelder?token=x", media_title="Testnummer", media_artist="Testkunstner", volume_level=.3, media_duration=240, media_position=60, media_position_updated_at=iso(datetime.now(timezone.utc))),
+    *[st("camera." + n.lower(), "idle", friendly_name=n) for n in ("Baghave", "Terrasse", "Skur")], st("binary_sensor.jarvis_pc", "on"), st("tts.x", "unknown"), st("stt.x", "unknown"), *[st("light." + n, v, friendly_name=n) for n, v in (("stue1", "on"), ("stue2", "on"), ("kaelder1", "off"), ("v1", "on"))],
+    st("sensor.kaelder_t", 18.4, device_class="temperature", unit_of_measurement="°C"), st("sensor.loft_t", 11.2, device_class="temperature", unit_of_measurement="°C"),
+    st("media_player.kokken", "paused", friendly_name="Køkken")] + [st(f"climate.r{i}", "heat", friendly_name=n, current_temperature=t, temperature=g, hvac_action="heating" if t < g else "idle") for i, (n, t, g) in enumerate([("Stor stue", 22, 22), ("Bryggers", 19.4, 20), ("Soveværelse", 18.2, 18), ("Værelse 1", 20.6, 21.5), ("Værelse 2", 20.1, 19), ("Værelse 3", 19.9, 20), ("Badeværelse", 22.4, 22), ("Køkken", 21.3, 21)])]
 PLAT = {"conversation.claude": "anthropic", "conversation.gemini": "google_generative_ai_conversation", "media_player.kaelder": "sonos", "media_player.kokken": "sonos"}
+AREAS = {"stue": ("Stor stue", "s"), "bryg": ("Bryggers", "s"), "kel": ("Kælder", "k"), "lof": ("Loft", "l"), **{n.lower().replace(" ", ""): (n, "e") for n in ("Værelse 1", "Værelse 2", "Værelse 3")}, "sov": ("Soveværelse", "s"), "kok": ("Køkken", "s"), "bad": ("Bad", "e")}
+AREA = {"light.stue1": "stue", "light.stue2": "stue", "light.kaelder1": "kel", "light.v1": "værelse1", "sensor.kaelder_t": "kel", "sensor.loft_t": "lof", "binary_sensor.window": "kok"}
 FAIL = {"claude": False}
 def tone():
     b = io.BytesIO(); w = wave.open(b, "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
@@ -54,7 +58,9 @@ async def ws(w: WebSocket):
             m = await w.receive_json(); t, i, r = m["type"], m["id"], None
             if t == "get_states": r = STATES
             elif t == "get_config": r = {"latitude": 55.1, "longitude": 14.7, "time_zone": "Europe/Copenhagen", "version": "test", "location_name": "Rønne"}
-            elif t == "config/entity_registry/list": r = [{"entity_id": s["entity_id"], "platform": PLAT.get(s["entity_id"], "x")} for s in STATES]
+            elif t == "config/entity_registry/list": r = [{"entity_id": s["entity_id"], "platform": PLAT.get(s["entity_id"], "x"), "area_id": AREA.get(s["entity_id"]) or next((k for k, n in AREAS.items() if s["entity_id"].startswith("climate.") and s["attributes"]["friendly_name"] == n[0]), None)} for s in STATES]
+            elif t == "config/area_registry/list": r = [{"area_id": k, "name": n, "floor_id": f} for k, (n, f) in AREAS.items()]
+            elif t == "config/floor_registry/list": r = [{"floor_id": k, "name": n, "level": l} for k, n, l in (("k", "Kælder", -1), ("s", "Stueetage", 0), ("e", "1. sal", 1), ("l", "Loft", 2), ("u", "Udendørs", None))]
             elif t.startswith("config/"): r = []
             elif t == "call_service": r = {"response": service(m)}
             elif t == "assist_pipeline/pipeline/list": r = {"pipelines": [{"id": a, "conversation_engine": "conversation." + a, "tts_engine": "tts.x", "tts_voice": "JeppeNeural"} for a in ("claude", "gemini")]}
@@ -73,6 +79,13 @@ async def f(a: str, on: int): FAIL[a] = bool(on)
 @app.post("/event/{kind}")
 async def e(kind: str, body: dict):
     w, i = sub[kind]; await w.send_json({"id": i, "type": "event", "event": {"data": body}})
+def testbillede(txt):
+    from PIL import Image, ImageDraw
+    b = io.BytesIO(); i = Image.new("RGB", (480, 270), (18, 34, 46)); d = ImageDraw.Draw(i); [d.line((x, 0, x - 120, 270), fill=(28, 52, 68), width=9) for x in range(0, 700, 36)]; d.text((20, 20), "TESTBILLEDE " + txt, fill=(200, 220, 230)); i.save(b, "JPEG"); return b.getvalue()
+@app.get("/api/camera_proxy/{x}")
+async def cam(x: str): return Response(testbillede(x), media_type="image/jpeg")
+@app.get("/api/media_player_proxy/{x}")
+async def cov(x: str): return Response(testbillede("COVER"), media_type="image/jpeg")
 @app.post("/api/tts_get_url")
 async def g(): return {"path": "/api/tts_proxy/testtoken.wav"}
 @app.get("/api/tts_proxy/{x}")

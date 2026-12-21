@@ -1,5 +1,5 @@
 #!/bin/bash
-cd "$(dirname "$0")"; pkill -f fake_ha.py; pkill -f "app.main:app"; pkill -f "ingress:app"; sleep .5; rm -f /tmp/jd/usage.json /tmp/jd/approved.json
+cd "$(dirname "$0")"; pkill -f fake_ha.py; pkill -f "app.main:app"; pkill -f "ingress:app"; sleep .5; mkdir -p /tmp/jd; cp options.test.json /tmp/jd/options.json; rm -f /tmp/jd/usage.json /tmp/jd/approved.json
 pkill -f wake_fake.py; python3 wake_fake.py &
 python3 fake_ha.py >/tmp/fake.log 2>&1 &
 sleep 2; cd ../jarvis_world
