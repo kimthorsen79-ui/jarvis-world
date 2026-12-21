@@ -1,10 +1,13 @@
 """Læser husets status og rejseplanen fra Home Assistant. Styrer intet."""
+import re
 from datetime import datetime
 
 from . import places
 from .ha import HomeAssistant
 
 BAD = {"unavailable", "unknown", None, ""}
+# Temperaturer, der måler et apparat og ikke rummet.
+NOT_ROOM = re.compile(r"cpu|processor|chip|device|enhed|vand|water|frys|freez|køle|koele|fridge|server|disk|nas|gpu|batter|board|flow|ovn", re.I)
 OPEN = ("window", "door", "opening", "garage_door")
 ALARM = {"disarmed": "frakoblet", "armed_away": "tilkoblet, ude", "armed_home": "tilkoblet, hjemme", "armed_night": "tilkoblet, nat", "arming": "tilkobler", "pending": "afventer", "triggered": "UDLØST"}
 
@@ -90,11 +93,11 @@ class Home:
             if r and a.get("current_temperature") is not None:
                 r.update(temp=a["current_temperature"], target=a.get("temperature"), heating=r["heating"] or a.get("hvac_action") == "heating")
         for eid, s, a in self._all("sensor"):
-            if a.get("device_class") == "temperature" and s["state"] not in BAD and a.get("unit_of_measurement") == "°C" and self.ha.area_of.get(eid):
+            if a.get("device_class") == "temperature" and not NOT_ROOM.search(f"{eid} {a.get('friendly_name', '')}") and s["state"] not in BAD and a.get("unit_of_measurement") == "°C" and self.ha.area_of.get(eid):
                 r = room(eid)
                 if r and r["temp"] is None:
                     try:
-                        r["temp"] = v if -20 < (v := float(s["state"])) < 45 else None
+                        r["temp"] = v if -20 < (v := float(s["state"])) < 33 else None
                     except ValueError:
                         pass
         for eid, s, a in self._all("light"):

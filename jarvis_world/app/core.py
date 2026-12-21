@@ -6,7 +6,6 @@ Den har ingen funktion til låse, alarm, SOS, køb eller afsendelse af mail.
 import asyncio
 import json
 import logging
-import os
 import re
 import secrets
 import time
@@ -93,6 +92,8 @@ class Core:
         self.screens: dict[str, Screen] = {}
         self.pending: dict[str, dict] = {}
         self.mode = "auto"
+        self.stat: tuple | None = None  # forrige aflæsning af /proc/stat
+        self.host()
         self.probes: dict = {}  # navn -> async kontrol, sættes af main
         self.alerts: dict[str, dict] = {}
         self.jobs: set[asyncio.Task] = set()
@@ -288,12 +289,15 @@ class Core:
             return await self.system(), ("Alle hovedsystemer svarer." if self.ha.connected else "Home Assistant er ikke forbundet.")
         return {}, "Træk en STL- eller GLB-fil ind på skærmen, så viser jeg den som hologram."
 
-    @staticmethod
-    def host() -> dict:
+    def host(self) -> dict:
         """Serverens egen belastning. Ukendte værdier udelades."""
         out: dict = {"uptime": round(time.time() - STARTED)}
         try:
-            out["cpu"] = min(100, round(os.getloadavg()[0] / (os.cpu_count() or 1) * 100))
+            v = [int(x) for x in Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:9]]
+            busy, total = sum(v) - v[3] - v[4], sum(v)
+            if self.stat and total > self.stat[1]:
+                out["cpu"] = round((busy - self.stat[0]) / (total - self.stat[1]) * 100)
+            self.stat = (busy, total)
             mem = {a: int(b.split()[0]) for a, _, b in (x.partition(":") for x in Path("/proc/meminfo").read_text().splitlines()) if a in ("MemTotal", "MemAvailable")}
             out |= {"ram": round(100 - mem["MemAvailable"] / mem["MemTotal"] * 100), "ram_gb": round(mem["MemTotal"] / 1048576)}
         except (OSError, KeyError, ValueError):
