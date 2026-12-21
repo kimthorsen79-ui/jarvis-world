@@ -1,5 +1,6 @@
 """JARVIS World Command Center: webserver bag Home Assistants ingress."""
 import asyncio
+import contextlib
 import logging
 import os
 import shutil
@@ -12,7 +13,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import VERSION, orbit, settings
+from . import VERSION, orbit, settings, wake
 from .gev import GodsEye
 from .cache import Cache, SourceError
 from .commands import ACTIONS, STARTED, Dispatcher, parse
@@ -108,7 +109,7 @@ def Lon():
 async def config():
     return {"version": VERSION, "home": home.location(), "ready": bool(home.location()["lat"]), "actions": ACTIONS,
             "news": {k: v[0] for k, v in src.NEWS.items()}, "speakers": speakers(), "trip": bool(opts["trip_dashboard"]),
-            "ai": bool(opts["ai_task_entity"]), "jarvis": bool(opts["conversation_agent"]), "stt": bool(opts["stt_entity"]),
+            "ai": bool(opts["ai_task_entity"]), "jarvis": bool(opts["conversation_agent"]), "stt": bool(opts["stt_entity"]), "wake": bool(opts["stt_entity"] and await wake.model()),
             "tts": bool(opts["tts_entity"]), "world_interval": src.world_interval, "firms": bool(opts["firms_map_key"]),
             "gibs": {"clouds": yesterday(1), "sst": yesterday(2)}}
 
@@ -305,6 +306,34 @@ async def ws(sock: WebSocket):
         pass
     finally:
         clients.discard(sock)
+
+
+wakers: set[WebSocket] = set()
+
+
+@app.websocket("/jarvis/api/wake")
+async def wake_ws(sock: WebSocket):
+    """Rå 16 kHz mono fra skærmens mikrofon. Svarer {"type": "wake"}, når "Hey Jarvis" høres. Lyden gemmes ikke."""
+    if (sock.client and sock.client.host not in ALLOWED) or len(wakers) >= 6:
+        await sock.close(4403)
+        return
+    await sock.accept()
+    wakers.add(sock)
+
+    async def chunks():
+        while True:
+            pcm = await asyncio.wait_for(sock.receive_bytes(), 30)
+            if len(pcm) > 64000 or len(pcm) % 2:
+                return
+            yield pcm
+    try:
+        await wake.detect(chunks(), lambda: sock.send_json({"type": "wake"}))
+    except (WebSocketDisconnect, RuntimeError, OSError, TimeoutError, KeyError) as err:
+        log.debug("Aktiveringsord stoppet: %s", type(err).__name__)
+    finally:
+        wakers.discard(sock)
+        with contextlib.suppress(RuntimeError):
+            await sock.close()
 
 
 app.mount("/jarvis/static", StaticFiles(directory=settings.STATIC_DIR, check_dir=False))
