@@ -173,7 +173,8 @@ class Dispatcher:
         h, air = await self._near()
         if not air:
             return "Der er ingen fly i nærheden at følge lige nu.", {}
-        a = air[0]
+        # Et fly under 900 meter er oftest ved at lande og forsvinder, før kloden når at følge det.
+        a = next((x for x in air if (x["alt"] or 0) >= 900), air[0])
         parts = [f"Følger {a['cs'] or 'et fly uden rutenummer'}"]
         if a["type"]:
             parts.append(f"en {a['type']}")
