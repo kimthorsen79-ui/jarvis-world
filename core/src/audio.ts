@@ -17,6 +17,7 @@ export const wave = new Float32Array(256), bands = new Uint8Array(64);
 const time = new Float32Array(1024), freq = new Uint8Array(512);
 let speaking = false, finish: (() => void) | null = null;
 
+export const context = () => ctx as AudioContext | undefined;
 export async function unlock() {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' });
@@ -37,6 +38,17 @@ export function level(): number {
   for (let i = 0; i < 256; i++) wave[i] += (time[i * 4] - wave[i]) * .55;
   for (let i = 0; i < 64; i++) bands[i] = freq[1 + Math.floor((i / 64) ** 1.5 * 230)];
   return Math.min(1, Math.sqrt(e / time.length) * (speaking ? 4.2 : 7));
+}
+
+export type Vis = { open: number; wide: number; round: number; shut: number; sib: number };
+const none: Vis = { open: 0, wide: 0, round: 0, shut: 0, sib: 0 }; let peak = .05;
+/** Mundstilling ud fra formanterne i den lyd, der afspilles lige nu. F1 åbner kæben, F2 trækker eller runder læberne, hvislelyde viser tænder. */
+export function visemes(): Vis {
+  if (!speaking || !ctx) return none; const hz = ctx.sampleRate / voiceA.fftSize, sum = (a: number, b: number) => { let t = 0, n = 0; for (let i = Math.round(a / hz); i <= Math.round(b / hz) && i < freq.length; i++) { t += (freq[i] / 255) ** 2; n++; } return t / (n || 1); };
+  let e = 0; for (const v of time) e += v * v; e = Math.sqrt(e / time.length); peak = Math.max(.03, peak * .9985, e); const amp = Math.min(1, e / peak * 1.35); if (amp < .05) return { ...none, shut: .6 };
+  const lo = sum(220, 480), f1 = sum(520, 1050), f2 = sum(1500, 2700), mid = sum(900, 1400), sb = sum(4600, 8500), all = lo + f1 + mid + f2 + 1e-4;
+  const sib = Math.min(1, Math.max(0, sb / (lo + f1 + sb + 1e-4) * 3 - .55)) * amp, open = Math.min(1, (f1 * 1.5 + mid * .5) / all * 1.7) * amp * (1 - sib * .7), wide = Math.min(1, Math.max(0, f2 / all * 4 - .35)) * amp, round = Math.min(1, Math.max(0, (lo + mid * .3) / all * 1.7 - .55 - wide)) * amp;
+  return { open, wide, round, sib, shut: Math.max(0, .35 - amp) * 1.8 };
 }
 
 export async function micOn(wakeCb: () => void, lost: (why: string) => void): Promise<void> {

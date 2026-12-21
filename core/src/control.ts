@@ -1,5 +1,9 @@
 import * as audio from './audio';
-import { get, save, set, type Kind, type Phase } from './store';
+import { get, save, set, type Kind, type Phase, type State } from './store';
+import * as sfx from './sfx';
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+let globe = false, trip = 0, destT = 0;
+export const hooks = { spin: (_: number | null, _lat?: number) => {}, gold: () => {} };
 export const api = (p: string) => new URL('api/' + p, location.href);
 async function body(r: Response) { if (r.ok) return r; let m = `HTTP ${r.status}`; try { m = (await r.json()).error ?? m; } catch { /* ikke JSON */ } throw new Error(m); }
 export const post = async (p: string, d: unknown) => (await body(await fetch(api(p), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) }))).json();
@@ -13,9 +17,9 @@ export const report = () => tell({ type: 'screen', kind: get().kind, name: { pc:
 export function connect() {
   ws = new WebSocket(audio.wsUrl('core'));
   const beat = setInterval(() => tell({ type: 'ping' }), 25000);
-  ws.onopen = () => { wait = 1000; set({ online: true }); if (get().phase === 'fejl') phase('klar'); report(); };
+  ws.onopen = () => { wait = 1000; set({ online: true }); report(); };
   ws.onmessage = (e) => void on(JSON.parse(e.data));
-  ws.onclose = () => { clearInterval(beat); set({ online: false, phase: 'fejl' }); setTimeout(connect, wait); wait = Math.min(wait * 2, 20000); };
+  ws.onclose = () => { clearInterval(beat); globe = false; set({ online: false, phase: 'klar' }); setTimeout(connect, wait); wait = Math.min(wait * 2, 20000); };
 }
 /** Visningen bliver stående, mens den bruges, og så vender skærmen tilbage til kernen. */
 export function linger() {
@@ -24,8 +28,15 @@ export function linger() {
   back = window.setTimeout(() => { if (get().phase !== 'klar' || get().approval) linger(); else show(null); }, s * 1000 * (get().kind === 'tv' ? 3 : 1));
 }
 export function show(view: string | null, data: unknown = null, from = '') {
-  set({ view, data, from, ...(view === 'verden' ? { world: true } : {}) }); report(); linger();
-  if (view !== 'verden') setTimeout(() => { if (get().view !== 'verden') set({ world: false }); }, 60000);
+  const was = get().view; set({ view, data, from, saver: false, ...(view === 'verden' ? { world: true } : { land: 0, rift: false, dest: null }) }); report(); linger();
+  if (view === 'verden') { if (was !== 'verden') void bifrost(); } else { trip++; hooks.spin(null); setTimeout(() => { if (get().view !== 'verden') { globe = false; set({ world: false }); } }, 60000); }
+}
+/** Bifrost: ansigtet bliver til en klode, portalen åbner, og God's Eye overtager, når den melder sig klar. Kan afbrydes når som helst. */
+async function bifrost() {
+  const me = ++trip, here = () => me === trip && get().view === 'verden', t0 = performance.now(), quick = get().calm || get().only;
+  await pause(quick ? 300 : 1900); if (!here()) return; if (!quick) { set({ rift: true }); sfx.portal(); }
+  await pause(quick ? 0 : 1500); while (!globe && performance.now() - t0 < 16000) { await pause(150); if (!here()) return; }
+  if (!here()) return; set({ land: 1 }); await pause(950); if (!here()) return; set({ land: 2, rift: false });
 }
 export async function open(view: string) {
   audio.hush(); turn++; set({ reply: '', heard: '', ai: '' });
@@ -34,20 +45,22 @@ export async function open(view: string) {
   try { const r = await (await body(await fetch(api('view/' + view)))).json(); show(view, r.data); phase('klar'); }
   catch (e) { fault((e as Error).message); }
 }
-function fault(text: string) { const n = ++fails; set({ phase: 'fejl', reply: text }); setTimeout(() => { if (n === fails && get().phase === 'fejl' && get().online) phase('klar'); }, 5000); }
+function fault(text: string) { const n = ++fails; set({ phase: 'fejl', reply: text }); setTimeout(() => { if (n === fails && get().phase === 'fejl') phase('klar'); }, 5000); }
 
 async function on(m: any) {
   switch (m.type) {
-    case 'hello': set({ alerts: m.alerts, mode: m.mode, usage: m.usage }); break;
+    case 'hello': set({ alerts: m.alerts, mode: m.mode, usage: m.usage, user: m.user ?? '' }); break;
+    case 'globe': globe = true; break;
+    case 'dest': set({ dest: m.dest }); hooks.spin(m.dest.lon, m.dest.lat); clearTimeout(destT); destT = window.setTimeout(() => set({ dest: null }), 45000); break;
     case 'screens': set({ screens: m.screens }); break;
     case 'mode': set({ mode: m.mode }); break;
-    case 'alerts': set({ alerts: m.alerts }); break;
+    case 'alerts': if (m.alerts.length > get().alerts.length) sfx.alert(); set({ alerts: m.alerts }); break;
     case 'state': set({ phase: m.state, ...(m.ai ? { ai: m.ai } : {}) }); break;
     case 'show': set({ approval: null, ...(m.text ? { reply: m.text } : {}) }); show(m.view, m.data, m.origin); if (get().phase === 'analyse') phase('modtager'); break;
     case 'delta': set({ reply: get().reply + m.text, ai: m.ai }); break;
     case 'tts': if (loud()) talking = speakUrl(api('tts/' + m.url).href); break;
     case 'final': more = m.more; set({ reply: m.text, ai: m.ai, usage: m.usage }); setTimeout(() => void after(turn), 120); break;
-    case 'say': more = false; set({ reply: m.text, ai: '' }); if (m.ok === false) { fault(m.text); break; } if (loud() && !m.silent && !m.brief) talking = say(m.text); else if (m.brief) audio.chime(); await after(turn); break;
+    case 'say': more = false; if (m.ok !== false && (m.brief || m.done || get().phase === 'udfører')) { hooks.gold(); sfx.success(); } set({ reply: m.text, ai: '' }); if (m.ok === false) { fault(m.text); break; } if (loud() && !m.silent && !m.brief) talking = say(m.text); else if (m.brief) audio.chime(); await after(turn); break;
     case 'error': fault(m.text); if (loud()) { talking = say(m.text); await after(turn, true); } break;
     case 'approve': set({ approval: m, phase: 'klar', reply: '' }); talking = loud() ? say(m.title) : null; more = true; await after(turn); break;
     case 'approved': if (get().approval?.id === m.id) set({ approval: null }); break;
@@ -72,16 +85,29 @@ async function after(mine: number, failed = false) {
   if (spoken && audio.micLive() && rounds < 6 && !failed) { rounds++; await hear(more ? 8 : 6); }
 }
 async function briefing(m: any) {
-  const mine = turn; set({ reply: m.hello }); if (loud() && !m.silent) await say(m.hello);
+  const mine = turn; set({ reply: m.hello, briefing: true }); if (loud() && !m.silent) await say(m.hello);
   for (const s of m.steps) {
-    if (mine !== turn) return;
+    if (mine !== turn) return set({ briefing: false });
     show(s.view, s.data); set({ reply: s.text });
     const t0 = performance.now(); if (loud() && !m.silent) await say(s.text);
     await new Promise((r) => setTimeout(r, loud() && !m.silent ? Math.max(700, 3200 - (performance.now() - t0)) : 3500 + s.text.length * 45));
   }
-  if (mine !== turn) return; show(null); set({ reply: '' }); await after(mine);
+  set({ briefing: false }); if (mine !== turn) return; show(null); set({ reply: '' }); await after(mine);
 }
+/** Skærmens egne indstillinger kan også siges. De sendes aldrig til en AI. */
+const LOCAL: [RegExp, (m: RegExpMatchArray) => [Partial<State>, string]][] = [
+  [/^(?:slå )?natt?ilstand( fra| af)?$|^night mode( off| fra)?$/, (m) => opt('night', !(m[1] || m[2]), 'Nattilstand')], [/^(?:start |vis )?(?:pauseskærm(?:en)?|screensaver)$/, () => [{ saver: true }, '']],
+  [/^(?:kun stemme|voice only|sluk (?:for )?grafikken)$/, () => opt('only', true, 'Kun stemme')], [/^(?:tænd (?:for )?grafikken|vis ansigtet|kom frem)$/, () => opt('only', false, 'Kun stemme')],
+  [/^(tænd|sluk)(?: for)? (?:lynet|lynene|lyn)$/, (m) => opt('bolts', m[1] === 'tænd', 'Lyn')], [/^(tænd|sluk)(?: for)? lydeffekter(?:ne)?$/, (m) => opt('sfx', m[1] === 'tænd', 'Lydeffekter')],
+  [/^(?:rolige animationer|reducer bevægelse|rolig tilstand)( fra| af)?$/, (m) => opt('calm', !m[1], 'Rolige animationer')], [/^(?:sæt )?grafik(?:ken)?(?: til| på)? (auto|eco|balanced|high|ultra|cinematic)$/, (m) => { save('profil', m[1]); return [{ profile: m[1] }, `Grafikken står på ${m[1]}.`]; }],
+];
+const KEY = { night: 'nat', only: 'kunstemme', bolts: 'lyn', sfx: 'sfx', calm: 'ro', idle: 'pause' } as const;
+function opt(k: keyof typeof KEY, v: boolean, name: string): [Partial<State>, string] { save(KEY[k], v ? '1' : '0'); return [{ [k]: v }, `${name} er slået ${v ? 'til' : 'fra'}.`]; }
+export const toggle = (k: keyof typeof KEY) => set(opt(k, !get()[k], '')[0]);
+export const setProfile = (p: string) => { save('profil', p); set({ profile: p }); };
 export function ask(text: string, bySpeech = false) {
+  const plain = text.toLowerCase().replace(/^\s*(hey |hej )?jarvis[, ]*/, '').replace(/[.!?]+$/, '').trim();
+  for (const [rx, f] of LOCAL) { const m = plain.match(rx); if (m) { audio.hush(); audio.cancelRecord(); turn++; tell({ type: 'stop' }); const [p, line] = f(m); set({ ...p, heard: text, reply: line, ai: '', phase: 'klar' }); if (line) { spoken = bySpeech; talking = loud() ? say(line) : null; more = false; void after(turn); } return; } }
   audio.hush(); audio.cancelRecord(); turn++; talking = null; more = false; spoken = bySpeech; if (!bySpeech) rounds = 0;
   set({ heard: text, reply: '', ai: '', phase: 'analyse' });
   if (!tell({ type: 'ask', text, voice: loud() })) fault('Forbindelsen til Home Assistant er væk. Jeg prøver igen.');
@@ -95,11 +121,11 @@ async function hear(seconds: number) {
   catch (e) { fault((e as Error).message); }
 }
 export async function wakeUp() {
-  audio.hush(); audio.cancelRecord(); turn++; rounds = 0; tell({ type: 'stop' }); set({ heard: '', reply: '' }); document.querySelector('iframe')?.contentWindow?.dispatchEvent(new Event('jwc-hush'));
+  audio.hush(); audio.cancelRecord(); turn++; rounds = 0; tell({ type: 'stop' }); set({ heard: '', reply: '', saver: false, boot: false, briefing: false }); document.querySelector('iframe')?.contentWindow?.dispatchEvent(new Event('jwc-hush'));
   audio.chime(); await new Promise((r) => setTimeout(r, 60)); await hear(6);
 }
 /** Stopper alt med det samme: tale, optagelse og det igangværende AI-svar. */
-export function stop() { turn++; rounds = 99; audio.hush(); audio.cancelRecord(); tell({ type: 'stop' }); document.querySelector('iframe')?.contentWindow?.dispatchEvent(new Event('jwc-hush')); set({ phase: get().online ? 'klar' : 'fejl', approval: null, reply: '' }); }
+export function stop() { turn++; rounds = 99; audio.hush(); audio.cancelRecord(); tell({ type: 'stop' }); document.querySelector('iframe')?.contentWindow?.dispatchEvent(new Event('jwc-hush')); set({ phase: 'klar', approval: null, reply: '', boot: false, briefing: false }); if (get().view === 'verden' && get().land < 2) show(null); }
 export async function press() {
   const p = get().phase; if (p === 'taler' || p === 'lytter' || p === 'analyse' || p === 'henter') return stop();
   if (get().view === 'verden') return show(null);
@@ -115,7 +141,11 @@ export async function start(withMic: boolean) {
   set({ awake: true }); try { await audio.unlock(); } catch { /* uden lyd */ }
   if (get().kind !== 'mobil') document.documentElement.requestFullscreen?.().catch(() => {});
   const lock = () => (navigator as any).wakeLock?.request('screen').catch(() => {}); void lock(); document.addEventListener('visibilitychange', () => { if (!document.hidden) void lock(); });
-  audio.chime(); if (withMic) await mic(true);
+  // Opstart: emblemet opløses, ansigtet samles, øjnene tændes, og så hilser han. Et klik eller Esc springer over.
+  const mine = ++turn; set({ boot: true }); sfx.activate(); const m = withMic ? mic(true) : Promise.resolve();
+  for (let i = 0; i < 34 && get().boot; i++) await pause(100); await m; if (mine !== turn) return set({ boot: false });
+  const line = !get().online ? 'Jeg har ikke forbindelse til Home Assistant endnu.' : `Velkommen${get().user ? ', ' + get().user : ''}. Hvad kan jeg gøre for dig?`;
+  set({ reply: line, boot: false }); spoken = withMic; more = true; rounds = 0; if (loud() && get().online) await say(line); if (mine === turn) await after(mine);
 }
 export const setKind = (k: Kind) => { save('kind', k); set({ kind: k }); if (k === 'tv') audio.micOff(); report(); };
 export const setVoice = (v: boolean) => { save('voice', v ? '1' : '0'); set({ voice: v }); if (!v) audio.hush(); };
