@@ -1,5 +1,5 @@
 name: "JARVIS World Command Center"
-version: "3.2.1"
+version: "3.3.0"
 slug: jarvis_world
 description: "God's Eye View styret af Jarvis på dansk, med rejse, nyheder og husstatus"
 arch: [amd64]
