@@ -1,7 +1,7 @@
 name: "J.A.R.V.I.S."
-version: "4.0.1"
+version: "5.0.0"
 slug: jarvis_world
-description: "Levende AI-kerne, sekretær og butler på dansk, med World Command Center"
+description: "ASGARD 2050 – Son of Thor: levende 3D-karakter, sekretær og butler på dansk, med God's Eye"
 arch: [amd64]
 init: false
 startup: application

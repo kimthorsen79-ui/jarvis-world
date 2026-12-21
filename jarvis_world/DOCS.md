@@ -1,6 +1,23 @@
-# J.A.R.V.I.S. 4.0
+# J.A.R.V.I.S. 5.0 – ASGARD 2050, Son of Thor
 
-AI-kernen (`/jarvis/core`) er forsiden. World Command Center ligger uændret bag den og åbnes med "vis verden".
+Forsiden (`/jarvis/core`) er en levende 3D-karakter. Serveren, stemmen, sikkerheden og God's Eye er de samme som i 4.0.
+
+## Teknik og valg
+- **Three.js på WebGL2**, ikke WebGPU. WebGPU kræver https, mens den lokale adresse er http, og iPad og TV skal bruge samme motor. Partikelskift beregnes i vertex-shaderen, så compute-shaders er ikke nødvendige.
+- **NVIDIA Audio2Face** er ikke brugt: det kræver en ekstra server på pc'en. Læberne følger i stedet formanterne i den lyd, der afspilles (`audio.ts`).
+- **Filer:** `avatar.ts` ansigt og mimik, `shapes.ts` partikelformer, `scene.ts` motor og grafikprofiler, `director.ts` hvad der vises hvornår, `sfx.ts` lydeffekter. `core/avatar/` viser, hvordan ansigtet er lavet.
+
+## Tilstande
+Standby, lytter, tænker, henter, udfører, taler, alarm og offline kommer fra serveren, mikrofonen og lydkortet. Guldpuls vises kun, når serveren melder, at noget er udført.
+
+## Det kan siges til skærmen
+"vis mig verden", "flyv til Dubai", "vis sikkerheden", "vis huset", "systemstatus", "godmorgen", "nattilstand", "nattilstand fra", "pauseskærm", "kun stemme", "vis ansigtet", "sluk lynet", "sluk lydeffekter", "rolige animationer", "grafik ultra" (auto, eco, balanced, high, ultra, cinematic).
+Navnene virker også: Mjølner, Yggdrasil, Valhalla, Asgard, Odin, Heimdall og Hugin.
+
+## Nye visninger
+- **Sikkerhed (Mjølner):** alarm, røg, døre, vinduer og egne kameraers seneste billede. Kun læsning.
+- **Huset (Asgard):** skematisk snit efter etager og rum i Home Assistant.
+- **System (Yggdrasil):** kun forbindelser, der er bekræftet. Browseren kan ikke måle pc'ens CPU, GPU og RAM i brug.
 
 ## Kernen
 - **Kilde:** `core/` (React, TypeScript, Three.js). Byg med `npm ci && npm run build`; resultatet lægges i `jarvis_world/static/core`.
