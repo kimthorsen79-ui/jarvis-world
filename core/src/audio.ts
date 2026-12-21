@@ -47,7 +47,7 @@ export function visemes(): Vis {
   if (!speaking || !ctx) return none; const hz = ctx.sampleRate / voiceA.fftSize, sum = (a: number, b: number) => { let t = 0, n = 0; for (let i = Math.round(a / hz); i <= Math.round(b / hz) && i < freq.length; i++) { t += (freq[i] / 255) ** 2; n++; } return t / (n || 1); };
   let e = 0; for (const v of time) e += v * v; e = Math.sqrt(e / time.length); peak = Math.max(.03, peak * .9985, e); const amp = Math.min(1, e / peak * 1.35); if (amp < .05) return { ...none, shut: .6 };
   const lo = sum(220, 480), f1 = sum(520, 1050), f2 = sum(1500, 2700), mid = sum(900, 1400), sb = sum(4600, 8500), all = lo + f1 + mid + f2 + 1e-4;
-  const sib = Math.min(1, Math.max(0, sb / (lo + f1 + sb + 1e-4) * 3 - .55)) * amp, open = Math.min(1, (f1 * 1.5 + mid * .5) / all * 1.7) * amp * (1 - sib * .7), wide = Math.min(1, Math.max(0, f2 / all * 4 - .35)) * amp, round = Math.min(1, Math.max(0, (lo + mid * .3) / all * 1.7 - .55 - wide)) * amp;
+  const sib = Math.min(1, Math.max(0, sb / (lo + f1 + sb + 1e-4) * 3 - .55)) * amp, open = Math.min(1, (f1 * 1.5 + mid * .5) / all * 1.7) * amp * (1 - sib * .7), wide = Math.min(1, Math.max(0, f2 / all * 7 - .30)) * amp, round = Math.min(1, Math.max(0, (lo + mid * .3) / all * 2.1 - .75 - wide)) * amp;
   return { open, wide, round, sib, shut: Math.max(0, .35 - amp) * 1.8 };
 }
 
