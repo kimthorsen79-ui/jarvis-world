@@ -10,7 +10,7 @@ God's Eye View (MIT, Bilawal Sidhu), låst til version `ffd7681`, med et dansk J
 
 ## Datakilder, der er tilføjet eller erstattet
 - Skibe: Open Waters AIS for Østersøen. AISStream, som originalen bruger, lukker 31. december 2026.
-- Nyheder: DR og Google Nyheder. Vejr og havtemperatur: Open-Meteo. ISS-passager: CelesTrak.
+- Nyheder: DR, Version2, Standby, BBC (dart og Formel 1, på engelsk) og politiets korte meddelelser fra Bornholm. Google Nyheder er et supplement. Vejr og havtemperatur: Open-Meteo. ISS-passager: CelesTrak.
 
 ## Nøgler (valgfri)
 - `opensky_client_id` og `opensky_client_secret`: gratis konto, som giver hyppigere flydata for hele verden.
