@@ -1001,7 +1001,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return "\nError generating stack: " + e.message + "\n" + e.stack;
 		}
 	}
-	var _t = Object.prototype.hasOwnProperty, vt = t.unstable_scheduleCallback, yt = t.unstable_cancelCallback, k = t.unstable_shouldYield, bt = t.unstable_requestPaint, xt = t.unstable_now, A = t.unstable_getCurrentPriorityLevel, St = t.unstable_ImmediatePriority, Ct = t.unstable_UserBlockingPriority, wt = t.unstable_NormalPriority, Tt = t.unstable_LowPriority, Et = t.unstable_IdlePriority, en = t.log, tn = t.unstable_setDisableYieldValue, nn = null, rn = null;
+	var _t = Object.prototype.hasOwnProperty, vt = t.unstable_scheduleCallback, yt = t.unstable_cancelCallback, bt = t.unstable_shouldYield, xt = t.unstable_requestPaint, St = t.unstable_now, k = t.unstable_getCurrentPriorityLevel, Ct = t.unstable_ImmediatePriority, wt = t.unstable_UserBlockingPriority, A = t.unstable_NormalPriority, Tt = t.unstable_LowPriority, Et = t.unstable_IdlePriority, en = t.log, tn = t.unstable_setDisableYieldValue, nn = null, rn = null;
 	function an(e) {
 		if (typeof en == "function" && tn(e), rn && typeof rn.setStrictMode == "function") try {
 			rn.setStrictMode(nn, e);
@@ -2498,7 +2498,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 	}
 	var bd = E.S;
 	E.S = function(e, t) {
-		if (p2 = xt(), typeof t == "object" && t && typeof t.then == "function" && _d(e, t), fd !== null) for (var n = h3; n !== null;) dd(n, fd), n = n.next;
+		if (p2 = St(), typeof t == "object" && t && typeof t.then == "function" && _d(e, t), fd !== null) for (var n = h3; n !== null;) dd(n, fd), n = n.next;
 		if ((n = e.types) !== null) {
 			for (var r = h3; r !== null;) dd(r, n), r = r.next;
 			if (hd !== 0) {
@@ -4629,13 +4629,13 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 							}
 							e = e.sibling;
 						}
-						r.tail !== null && xt() > m2 && (t.flags |= 128, a = !0, _1(r, !1), t.lanes = 4194304);
+						r.tail !== null && St() > m2 && (t.flags |= 128, a = !0, _1(r, !1), t.lanes = 4194304);
 					}
 				} else {
 					if (!a) {
 						if ((e = _p(o)) !== null) {
 							if (t.flags |= 128, a = !0, e = e.updateQueue, t.updateQueue = e, g1(t, e), _1(r, !0), r.tail === null && r.tailMode !== "collapsed" && r.tailMode !== "visible" && !o.alternate && !N) return V(t), null;
-						} else 2 * xt() - r.renderingStartTime > m2 && n !== 536870912 && (t.flags |= 128, a = !0, _1(r, !1), t.lanes = 4194304);
+						} else 2 * St() - r.renderingStartTime > m2 && n !== 536870912 && (t.flags |= 128, a = !0, _1(r, !1), t.lanes = 4194304);
 					}
 					r.isBackwards ? (o.sibling = t.child, t.child = o) : ((e = r.last) === null ? t.child = o : e.sibling = o, r.last = o);
 				}
@@ -4651,7 +4651,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 						}
 						n = !0;
 					}
-					return r.rendering = e, r.tail = e.sibling, r.renderingStartTime = xt(), e.sibling = null, o = mp.current, o = a ? o & 1 | 2 : o & 1, r.tailMode === "visible" || r.tailMode === "collapsed" || !n || N ? hp(t, o) : (n = o, O(sp, t), O(mp, n), cp === null && (cp = t)), N && iu(t, r.treeForkCount), e;
+					return r.rendering = e, r.tail = e.sibling, r.renderingStartTime = St(), e.sibling = null, o = mp.current, o = a ? o & 1 | 2 : o & 1, r.tailMode === "visible" || r.tailMode === "collapsed" || !n || N ? hp(t, o) : (n = o, O(sp, t), O(mp, n), cp === null && (cp = t)), N && iu(t, r.treeForkCount), e;
 				}
 				return V(t), null;
 			case 22:
@@ -5525,7 +5525,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 				ey(t, e, n), ry(e), a & 4 && (t = e.updateQueue) !== null && (e.updateQueue = null, Ev(e, t));
 				break;
 			case 13:
-				ey(t, e, n), ry(e), e.child.flags & 8192 && e.memoizedState !== null != (r !== null && r.memoizedState !== null) && (f2 = xt()), a & 4 && (t = e.updateQueue) !== null && (e.updateQueue = null, Ev(e, t));
+				ey(t, e, n), ry(e), e.child.flags & 8192 && e.memoizedState !== null != (r !== null && r.memoizedState !== null) && (f2 = St()), a & 4 && (t = e.updateQueue) !== null && (e.updateQueue = null, Ev(e, t));
 				break;
 			case 22:
 				o = e.memoizedState !== null, s = r !== null && r.memoizedState !== null;
@@ -6049,7 +6049,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 						case 5: break;
 						default: throw Error(i(329));
 					}
-					if ((t & 62914560) === t && (a = f2 + 300 - xt(), 10 < a)) {
+					if ((t & 62914560) === t && (a = f2 + 300 - St(), 10 < a)) {
 						if (c4(r, t, s2, !e2), pn(r, 0, !0) !== 0) break e;
 						y2 = t, r.timeoutHandle = lb(o4.bind(null, r, n, u2, h2, d2, t, s2, a2, c2, e2, o, "Throttled", -0, 0), a);
 						break e;
@@ -6073,7 +6073,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			waitingForImages: !0,
 			waitingForViewTransition: !1,
 			unsuspend: wi
-		}, p0 = null, vy(t, a, d), h && (m = d, h = e.containerInfo, (h = (h.nodeType === 9 ? h : h.ownerDocument).__reactViewTransition) != null && (m.count++, m.waitingForViewTransition = !0, m = f5.bind(m), h.finished.then(m, m))), m = (a & 62914560) === a ? f2 - xt() : (a & 4194048) === a ? p2 - xt() : 0, (m = u5(d, m)) !== null) ? (y2 = a, e.cancelPendingCommit = m(E4.bind(null, e, t, a, n, r, i, o, s, c, l, u, d, null, f, p)), c4(e, a, o, !l)) : E4(e, t, a, n, r, i, o, s, c, l, u, d);
+		}, p0 = null, vy(t, a, d), h && (m = d, h = e.containerInfo, (h = (h.nodeType === 9 ? h : h.ownerDocument).__reactViewTransition) != null && (m.count++, m.waitingForViewTransition = !0, m = f5.bind(m), h.finished.then(m, m))), m = (a & 62914560) === a ? f2 - St() : (a & 4194048) === a ? p2 - St() : 0, (m = u5(d, m)) !== null) ? (y2 = a, e.cancelPendingCommit = m(E4.bind(null, e, t, a, n, r, i, o, s, c, l, u, d, null, f, p)), c4(e, a, o, !l)) : E4(e, t, a, n, r, i, o, s, c, l, u, d);
 	}
 	function s4(e) {
 		for (var t = e;;) {
@@ -6183,7 +6183,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		var n = W;
 		W |= 2;
 		var r = m4(), a = h4();
-		G !== e || q !== t ? (h2 = null, m2 = xt() + 500, d4(e, t)) : t2 = mn(e, t);
+		G !== e || q !== t ? (h2 = null, m2 = St() + 500, d4(e, t)) : t2 = mn(e, t);
 		e: do
 			try {
 				if (J !== 0 && K !== null) {
@@ -6250,7 +6250,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		return Su = xu = null, E.H = r, E.A = a, W = n, K === null ? (G = null, q = 0, rl(), Y) : 0;
 	}
 	function b4() {
-		for (; K !== null && !k();) x4(K);
+		for (; K !== null && !bt();) x4(K);
 	}
 	function x4(e) {
 		var t = f1(e.alternate, e, r2);
@@ -6343,7 +6343,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			return e.transitionTypes = null, t;
 		}(e), r = 10262) : (T2 = null, r = 10256), (t.subtreeFlags & r) !== 0 || (t.flags & r) !== 0 ? (e.callbackNode = null, e.callbackPriority = 0, function(e, t) {
 			return vt(e, t);
-		}(wt, function() {
+		}(A, function() {
 			return c3(), null;
 		})) : (e.callbackNode = null, e.callbackPriority = 0), f0 = !1, r = !!(t.flags & 13878), t.subtreeFlags & 13878 || r) {
 			r = E.T, E.T = null, i = D.p, D.p = 2, a = W, W |= 4;
@@ -6432,7 +6432,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		if (X === 4 || X === 3) {
 			X = 0;
 			var e = C2;
-			C2 = null, bt();
+			C2 = null, xt();
 			var t = _2, n = v2, r = y2, i = S2, a = (r & 335544064) === r ? 10262 : 10256;
 			if ((n.subtreeFlags & a) !== 0 || (n.flags & a) !== 0 ? X = 5 : (X = 0, v2 = _2 = null, o3(t, t.pendingLanes)), (a = t.pendingLanes) === 0 && (g2 = null), Tn(r), n = n.stateNode, rn && typeof rn.onCommitFiberRoot == "function") try {
 				rn.onCommitFiberRoot(nn, n, void 0, (n.current.flags & 128) == 128);
@@ -6507,7 +6507,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 	}
 	function d3(e, t, n) {
 		var r = e.pingCache;
-		r !== null && r.delete(t), e.pingedLanes |= e.suspendedLanes & n, e.warmLanes &= ~n, G === e && (q & n) === n && (Y === 4 || Y === 3 && (q & 62914560) === q && 300 > xt() - f2 ? W & 2 ? o2 |= n : d4(e, 0) : o2 |= n, c2 === q && (c2 = 0)), x3(e);
+		r !== null && r.delete(t), e.pingedLanes |= e.suspendedLanes & n, e.warmLanes &= ~n, G === e && (q & n) === n && (Y === 4 || Y === 3 && (q & 62914560) === q && 300 > St() - f2 ? W & 2 ? o2 |= n : d4(e, 0) : o2 |= n, c2 === q && (c2 = 0)), x3(e);
 	}
 	function f3(e, t) {
 		t === 0 && (t = _n()), (e = ol(e, t)) !== null && (yn(e, t), x3(e));
@@ -6537,7 +6537,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 	var h3 = null, g3 = null, _3 = !1, v3 = !1, y3 = !1, b3 = 0;
 	function x3(e) {
 		e !== g3 && e.next === null && (g3 === null ? h3 = g3 = e : g3 = g3.next = e), v3 = !0, _3 || (_3 = !0, pb(function() {
-			W & 6 ? vt(St, C3) : w3();
+			W & 6 ? vt(Ct, C3) : w3();
 		}));
 	}
 	function S3(e, t) {
@@ -6572,7 +6572,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			var e = window.event;
 			return e && e.type === "popstate" ? e !== cb && (cb = e, !0) : (cb = null, !1);
 		}() && (e = b3);
-		for (var t = xt(), n = null, r = h3; r !== null;) {
+		for (var t = St(), n = null, r = h3; r !== null;) {
 			var i = r.next, a = T3(r, t);
 			a === 0 ? (r.next = null, n === null ? h3 = i : n.next = i, i === null && (g3 = n)) : (n = r, (e !== 0 || a & 3) && (v3 = !0)), r = i;
 		}
@@ -6589,15 +6589,15 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			switch (r !== null && yt(r), Tn(n)) {
 				case 2:
 				case 8:
-					n = Ct;
+					n = wt;
 					break;
 				case 32:
-					n = wt;
+					n = A;
 					break;
 				case 268435456:
 					n = Et;
 					break;
-				default: n = wt;
+				default: n = A;
 			}
 			return r = E3.bind(null, e), n = vt(n, r), e.callbackPriority = t, e.callbackNode = n, t;
 		}
@@ -6608,7 +6608,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 		var n = e.callbackNode;
 		if (s3() && e.callbackNode !== n) return null;
 		var r = q;
-		return (r = pn(e, e === G ? r : 0, e.cancelPendingCommit !== null || e.timeoutHandle !== -1)) === 0 ? null : (a4(e, r, t), T3(e, xt()), e.callbackNode != null && e.callbackNode === n ? E3.bind(null, e) : null);
+		return (r = pn(e, e === G ? r : 0, e.cancelPendingCommit !== null || e.timeoutHandle !== -1)) === 0 ? null : (a4(e, r, t), T3(e, St()), e.callbackNode != null && e.callbackNode === n ? E3.bind(null, e) : null);
 	}
 	function e6(e, t) {
 		if (s3()) return null;
@@ -8605,7 +8605,7 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 										var c = 1 << 31 - on(o);
 										s.entanglements[1] |= c, o &= ~c;
 									}
-									x3(a), !(W & 6) && (m2 = xt() + 500, S3(0, !1));
+									x3(a), !(W & 6) && (m2 = St() + 500, S3(0, !1));
 								}
 							}
 							break;
@@ -8717,10 +8717,10 @@ var e = Object.create, t = Object.defineProperty, n = Object.getOwnPropertyDescr
 			case "mouseleave":
 			case "pointerenter":
 			case "pointerleave": return 8;
-			case "message": switch (A()) {
-				case St: return 2;
-				case Ct: return 8;
-				case wt:
+			case "message": switch (k()) {
+				case Ct: return 2;
+				case wt: return 8;
+				case A:
 				case Tt: return 32;
 				case Et: return 268435456;
 				default: return 32;
@@ -9095,38 +9095,49 @@ async function Se(e, t) {
 async function Ce() {
 	be++, C.setState({ tour: null }), window.dispatchEvent(new Event("jwc-hush")), await T("control_cockpit", { action: "exit" }), await T("stop_tracking"), await T("move_camera", { motion: "stop" });
 }
-async function E(e) {
+var E = 0, D = "afløst", we = (e) => {
+	if (e !== E) throw Error(D);
+};
+async function Te(e) {
+	let t = E;
 	await T("control_cockpit", { action: "exit" }), await ge("flights");
-	let t = _e();
-	await ve(t, 38e4);
-	for (let n = 0;; n++) try {
-		return e ? await w("track_entity", {
-			query: e.cs ?? e.id,
-			layerId: "flights"
-		}) : await w("select_nearest_aircraft", {
-			layerId: "flights",
-			latitude: t.lat,
-			longitude: t.lon
-		});
-	} catch (e) {
-		if (n > 14) throw e;
-		await de(1500);
+	let n = _e();
+	await ve(n, 38e4);
+	for (let r = 0;; r++) {
+		we(t);
+		try {
+			return e ? await w("track_entity", {
+				query: e.cs ?? e.id,
+				layerId: "flights"
+			}) : await w("select_nearest_aircraft", {
+				layerId: "flights",
+				latitude: n.lat,
+				longitude: n.lon
+			});
+		} catch (e) {
+			if (r > 14) throw e;
+			await de(1500);
+		}
 	}
 }
-async function D(e) {
-	await E(e);
-	for (let t = 0;; t++) try {
-		return await w("control_cockpit", {
-			action: "enter",
-			targetLayer: "flights",
-			...e?.cs ? { aircraft: e.cs } : {}
-		});
-	} catch (e) {
-		if (t > 5) throw e;
-		await de(1500);
+async function Ee(e) {
+	let t = E;
+	await Te(e);
+	for (let n = 0;; n++) {
+		we(t);
+		try {
+			return await w("control_cockpit", {
+				action: "enter",
+				targetLayer: "flights",
+				...e?.cs ? { aircraft: e.cs } : {}
+			});
+		} catch (e) {
+			if (n > 5) throw e;
+			await de(1500);
+		}
 	}
 }
-async function we(e) {
+async function et(e) {
 	await T("clear_annotations");
 	let t = e.flights.filter((e) => e.from && e.to), n = t.slice(0, Math.ceil(t.length / 2)), r = (e, t, n, r) => ({
 		type: "arrow",
@@ -9167,7 +9178,7 @@ async function we(e) {
 		lon: 30
 	}, 95e5);
 }
-async function Te(e, t) {
+async function tt(e, t) {
 	let n = ++be;
 	C.getState().open("nyheder"), await T("clear_annotations");
 	for (let [r, i] of e.entries()) {
@@ -9184,7 +9195,7 @@ async function Te(e, t) {
 	}
 	xe(n) && C.setState({ tour: null });
 }
-async function Ee() {
+async function O() {
 	let e = ++be, t = _e(), n = C.getState().privacy;
 	C.setState({
 		privacy: !0,
@@ -9203,7 +9214,7 @@ async function Ee() {
 		await T("move_camera", { motion: "stop" }), await ve(t, 45e3);
 	}, 9e3), await r("Flytrafik", async () => {
 		await ge("flights"), await ve(t, 42e4);
-	}, 1e4), await r("Cockpit", () => D(), 12e3), await r("Rumstationen ISS", async () => {
+	}, 1e4), await r("Cockpit", () => Ee(), 12e3), await r("Rumstationen ISS", async () => {
 		await T("control_cockpit", { action: "exit" }), await T("stop_tracking"), await ge("satellites"), await w("track_entity", {
 			query: "ISS",
 			layerId: "satellites"
@@ -9222,11 +9233,11 @@ async function Ee() {
 		}, 9e3);
 	}, 1e4);
 	let i = C.getState().trip;
-	i && await r("Rejseruten", () => we(i), 1e4), await r("Tilbage til Bornholm", async () => {
+	i && await r("Rejseruten", () => et(i), 1e4), await r("Tilbage til Bornholm", async () => {
 		await T("clear_annotations"), await ve(t, 45e3);
 	}, 3e3), await T("set_visual_style", { style: "normal" }), xe(e) && C.setState({ tour: null }), C.setState({ privacy: n });
 }
-var et = /* @__PURE__ */ new Set([
+var nt = /* @__PURE__ */ new Set([
 	"sted",
 	"fly",
 	"militaer",
@@ -9239,29 +9250,34 @@ var et = /* @__PURE__ */ new Set([
 	"godmorgen",
 	"demo"
 ]);
-async function tt(e, t, n) {
+async function rt(e, t, n) {
 	let r = C.getState(), i = _e();
-	switch (![
+	![
 		"demo",
 		"nyhedsrejse",
 		"stop"
-	].includes(e) && r.tour && (be++, C.setState({ tour: null })), et.has(e) && await T("control_cockpit", { action: "exit" }), e) {
+	].includes(e) && r.tour && (be++, C.setState({ tour: null }));
+	let a = ++E;
+	switch (nt.has(e) && await T("control_cockpit", { action: "exit" }), e) {
 		case "verden": return await T("control_cockpit", { action: "exit" }), await T("stop_tracking"), w("zoom_to_globe");
 		case "hjem": return await T("control_cockpit", { action: "exit" }), await T("stop_tracking"), ve(i, 45e3);
 		case "fly": return await T("stop_tracking"), await ge("flights"), ve(i, 38e4);
 		case "militaer": return await ge("military"), w("zoom_to_globe");
-		case "foelg_fly": return E(t.aircraft);
-		case "cockpit": return D(t.aircraft);
+		case "foelg_fly": return Te(t.aircraft);
+		case "cockpit": return Ee(t.aircraft);
 		case "iss":
 			await T("control_cockpit", { action: "exit" }), await ge("satellites");
-			for (let e = 0; e < 15; e++) try {
-				return await w("track_entity", {
-					query: "ISS",
-					layerId: "satellites"
-				});
-			} catch (t) {
-				if (e === 14) throw t;
-				await de(1e3);
+			for (let e = 0; e < 15; e++) {
+				we(a);
+				try {
+					return await w("track_entity", {
+						query: "ISS",
+						layerId: "satellites"
+					});
+				} catch (t) {
+					if (e === 14) throw t;
+					await de(1e3);
+				}
 			}
 			return;
 		case "satellitter": return await ge("satellites"), w("zoom_to_globe");
@@ -9284,23 +9300,23 @@ async function tt(e, t, n) {
 			lon: 13
 		}, 26e5);
 		case "sted": return await T("stop_tracking"), ve(t, t.wide ? 18e5 : t.key && !["dubai", "abudhabi"].includes(t.key) ? 2500 : 22e3);
-		case "ferie": return r.open("rejse"), r.trip ? we(r.trip) : null;
+		case "ferie": return r.open("rejse"), r.trip ? et(r.trip) : null;
 		case "nyheder": return C.setState({ news: t.category ?? "verden" }), r.open("nyheder");
 		case "nyhedsrejse":
-			Te(t.stories, n);
+			tt(t.stories, n);
 			return;
 		case "hus": return r.open("hus");
 		case "system": return r.open("system");
 		case "godmorgen": return await ge("flights"), ve(i, 16e4);
 		case "demo":
-			Ee();
+			O();
 			return;
 		case "stop": return Ce();
 	}
 }
 // src/jarvis.ts
-var O;
-async function nt(e, t) {
+var it;
+async function at(e, t) {
 	let n = await te("command", {
 		action: e,
 		target: t
@@ -9313,7 +9329,7 @@ async function nt(e, t) {
 		jarvis: n.ok ? "klar" : "fejl"
 	});
 }
-async function rt(e, t = !1) {
+async function ot(e, t = !1) {
 	C.setState({
 		heard: e,
 		reply: "",
@@ -9322,12 +9338,12 @@ async function rt(e, t = !1) {
 	try {
 		let n = await te("command", {
 			text: e,
-			conversation_id: O
+			conversation_id: it
 		});
-		O = n.conversation_id ?? O, C.setState({
+		it = n.conversation_id ?? it, C.setState({
 			reply: n.text,
 			jarvis: n.ok ? "klar" : "fejl"
-		}), t && C.getState().voice && n.text && n.action !== "nyhedsrejse" && await at(n.text);
+		}), t && C.getState().voice && n.text && n.action !== "nyhedsrejse" && await ct(n.text);
 	} catch (e) {
 		C.setState({
 			reply: e.message,
@@ -9335,29 +9351,29 @@ async function rt(e, t = !1) {
 		});
 	}
 }
-var it = null;
-window.addEventListener("jwc-hush", () => it?.pause());
-async function at(e) {
+var st = null;
+window.addEventListener("jwc-hush", () => st?.pause());
+async function ct(e) {
 	if (C.getState().config?.tts) try {
 		let t = await (await ne("voice", JSON.stringify({ text: e.slice(0, 1500) }), "application/json")).blob();
-		it?.pause();
-		let n = it = new Audio(URL.createObjectURL(t));
+		st?.pause();
+		let n = st = new Audio(URL.createObjectURL(t));
 		C.setState({ jarvis: "taler" }), await new Promise((e) => {
 			n.onended = n.onpause = n.onerror = () => e(), n.play().catch(() => e());
-		}), URL.revokeObjectURL(n.src), it === n && C.setState({ jarvis: "klar" });
+		}), URL.revokeObjectURL(n.src), st === n && C.setState({ jarvis: "klar" });
 	} catch {
 		C.setState({ jarvis: "klar" });
 	}
 }
-async function ot() {
+async function lt() {
 	try {
 		C.setState({ trip: await ee("trip") });
 	} catch {}
 }
-var st = null;
-async function ct() {
-	if (st) return st();
-	if (it?.pause(), !navigator.mediaDevices?.getUserMedia) {
+var ut = null;
+async function dt() {
+	if (ut) return ut();
+	if (st?.pause(), !navigator.mediaDevices?.getUserMedia) {
 		C.setState({
 			reply: "Mikrofonen virker kun over https, fx via Nabu Casa. Du kan skrive kommandoen i stedet.",
 			jarvis: "fejl"
@@ -9385,8 +9401,8 @@ async function ct() {
 		heard: ""
 	});
 	let c = async () => {
-		if (!st) return;
-		st = null, r.disconnect(), n.disconnect(), e.getTracks().forEach((e) => e.stop());
+		if (!ut) return;
+		ut = null, r.disconnect(), n.disconnect(), e.getTracks().forEach((e) => e.stop());
 		let o = t.sampleRate;
 		if (t.close(), C.setState({ level: 0 }), !a) C.setState({
 			jarvis: "klar",
@@ -9395,8 +9411,8 @@ async function ct() {
 		else {
 			C.setState({ jarvis: "taenker" });
 			try {
-				let e = await (await ne("listen", lt(i, o), "audio/wav")).json();
-				e.text ? await rt(e.text, !0) : C.setState({
+				let e = await (await ne("listen", ft(i, o), "audio/wav")).json();
+				e.text ? await ot(e.text, !0) : C.setState({
 					jarvis: "klar",
 					reply: "Jeg forstod det ikke. Prøv igen."
 				});
@@ -9408,7 +9424,7 @@ async function ct() {
 			}
 		}
 	};
-	st = () => {
+	ut = () => {
 		c();
 	}, r.onaudioprocess = (e) => {
 		let n = e.inputBuffer.getChannelData(0);
@@ -9417,7 +9433,7 @@ async function ct() {
 		C.setState({ level: Math.min(1, r * 9) }), r > .018 ? (a = !0, o = 0) : o += n.length / t.sampleRate, (a && o > 1.2 || performance.now() - s > 1e4 || !a && o > 5) && c();
 	}, n.connect(r), r.connect(t.destination);
 }
-function lt(e, t) {
+function ft(e, t) {
 	let n = e.reduce((e, t) => e + t.length, 0), r = new Float32Array(n), i = 0;
 	for (let t of e) r.set(t, i), i += t.length;
 	let a = t / 16e3, o = Math.floor(n / a), s = new DataView(new ArrayBuffer(44 + o * 2)), c = (e, t) => [...t].forEach((t, n) => s.setUint8(e + n, t.charCodeAt(0)));
@@ -9430,15 +9446,15 @@ function lt(e, t) {
 	return s.buffer;
 }
 // src/format.ts
-var ut = (e, t = "", n = 0) => e == null || Number.isNaN(e) ? "Ikke oplyst" : e.toLocaleString("da-DK", {
+var pt = (e, t = "", n = 0) => e == null || Number.isNaN(e) ? "Ikke oplyst" : e.toLocaleString("da-DK", {
 	maximumFractionDigits: n,
 	minimumFractionDigits: 0
-}) + (t === "°" ? "°" : t ? " " + t : ""), dt = (e, t, n = !1) => e.toLocaleTimeString("da-DK", {
+}) + (t === "°" ? "°" : t ? " " + t : ""), mt = (e, t, n = !1) => e.toLocaleTimeString("da-DK", {
 	hour: "2-digit",
 	minute: "2-digit",
 	second: n ? "2-digit" : void 0,
 	timeZone: t
-}).replaceAll(".", ":"), ft = (e, t) => new Date(e).toLocaleString("da-DK", {
+}).replaceAll(".", ":"), ht = (e, t) => new Date(e).toLocaleString("da-DK", {
 	weekday: "short",
 	day: "numeric",
 	month: "short",
@@ -9446,16 +9462,16 @@ var ut = (e, t = "", n = 0) => e == null || Number.isNaN(e) ? "Ikke oplyst" : e.
 	minute: "2-digit",
 	timeZone: t
 });
-function pt(e) {
+function gt(e) {
 	if (!e) return "Ikke hentet endnu";
 	let t = Math.max(0, Date.now() / 1e3 - e);
 	return t < 60 ? `${Math.round(t)} sek. siden` : t < 5400 ? `${Math.round(t / 60)} min. siden` : t < 129600 ? `${Math.round(t / 3600)} timer siden` : `${Math.round(t / 86400)} dage siden`;
 }
-function mt(e, t) {
+function _t(e, t) {
 	let n = Math.PI / 180, r = Math.sin((t.lat - e.lat) * n / 2) ** 2 + Math.cos(e.lat * n) * Math.cos(t.lat * n) * Math.sin((t.lon - e.lon) * n / 2) ** 2;
 	return 12742 * Math.asin(Math.sqrt(r));
 }
-var ht = {
+var vt = {
 	0: "Klart",
 	1: "Næsten klart",
 	2: "Delvis skyet",
@@ -9484,7 +9500,7 @@ var ht = {
 	95: "Torden",
 	96: "Torden og hagl",
 	99: "Torden og hagl"
-}, gt = (e) => ht[e] ?? "Ukendt vejr", _t = {
+}, yt = (e) => vt[e] ?? "Ukendt vejr", bt = {
 	sunny: "Sol",
 	"clear-night": "Klar nat",
 	partlycloudy: "Delvis skyet",
@@ -9500,7 +9516,7 @@ var ht = {
 	"lightning-rainy": "Torden og regn",
 	hail: "Hagl",
 	exceptional: "Usædvanligt vejr"
-}, vt = (e) => _t[e] ?? e, yt = /* @__PURE__ */ o(((e) => {
+}, xt = (e) => bt[e] ?? e, St = /* @__PURE__ */ o(((e) => {
 	var t = Symbol.for("react.transitional.element");
 	function n(e, n, r) {
 		var i = null;
@@ -9516,9 +9532,9 @@ var ht = {
 	}
 	e.Fragment = Symbol.for("react.fragment"), e.jsx = n, e.jsxs = n;
 })), k = (/* @__PURE__ */ o(((e, t) => {
-	t.exports = yt();
+	t.exports = St();
 })))();
-function bt(e, t) {
+function Ct(e, t) {
 	let [n, r] = _.useState(null), [i, a] = _.useState(null);
 	return _.useEffect(() => {
 		if (r(null), a(null), !e) return;
@@ -9539,7 +9555,7 @@ function bt(e, t) {
 		error: i
 	};
 }
-var xt = (e = 1e3) => {
+var wt = (e = 1e3) => {
 	let [t, n] = _.useState(() => /* @__PURE__ */ new Date());
 	return _.useEffect(() => {
 		let t = setInterval(() => n(/* @__PURE__ */ new Date()), e);
@@ -9548,14 +9564,14 @@ var xt = (e = 1e3) => {
 }, A = ({ k: e, children: t }) => /* @__PURE__ */ k.jsxs("div", {
 	className: "row",
 	children: [/* @__PURE__ */ k.jsx("span", { children: e }), /* @__PURE__ */ k.jsx("b", { children: t })]
-}), St = ({ title: e, sub: t }) => /* @__PURE__ */ k.jsxs("header", {
+}), Tt = ({ title: e, sub: t }) => /* @__PURE__ */ k.jsxs("header", {
 	className: "phead",
 	children: [/* @__PURE__ */ k.jsx("h2", { children: e }), t && /* @__PURE__ */ k.jsx("p", { children: t })]
-}), Ct = ({ children: e, bad: t }) => /* @__PURE__ */ k.jsx("p", {
+}), Et = ({ children: e, bad: t }) => /* @__PURE__ */ k.jsx("p", {
 	className: "note" + (t ? " bad" : ""),
 	children: e
-}), wt = ({ iso: e }) => {
-	let t = xt(1e3), n = Math.max(0, (Date.parse(e) - t.getTime()) / 1e3);
+}), en = ({ iso: e }) => {
+	let t = wt(1e3), n = Math.max(0, (Date.parse(e) - t.getTime()) / 1e3);
 	return n ? /* @__PURE__ */ k.jsx("div", {
 		className: "count",
 		children: [
@@ -9564,9 +9580,9 @@ var xt = (e = 1e3) => {
 			[n / 60 % 60, "min"],
 			[n % 60, "sek"]
 		].map(([e, t]) => /* @__PURE__ */ k.jsxs("div", { children: [/* @__PURE__ */ k.jsx("b", { children: String(Math.floor(e)).padStart(2, "0") }), /* @__PURE__ */ k.jsx("small", { children: t })] }, t))
-	}) : /* @__PURE__ */ k.jsx(Ct, { children: "Rejsen er begyndt." });
+	}) : /* @__PURE__ */ k.jsx(Et, { children: "Rejsen er begyndt." });
 };
-function Tt({ f: e }) {
+function tn({ f: e }) {
 	let t = Math.abs(Date.parse(e.dep) - Date.now()) < 864e5, n = "PGT" + e.no.replace(/\D/g, ""), [r, i] = _.useState("");
 	return /* @__PURE__ */ k.jsxs("div", {
 		className: "item",
@@ -9579,11 +9595,11 @@ function Tt({ f: e }) {
 				e.to?.name
 			] }),
 			/* @__PURE__ */ k.jsxs("span", { children: [
-				ft(e.dep, e.from?.tz),
+				ht(e.dep, e.from?.tz),
 				", lander ",
-				dt(new Date(e.arr), e.to?.tz)
+				mt(new Date(e.arr), e.to?.tz)
 			] }),
-			e.from && e.to && /* @__PURE__ */ k.jsxs("small", { children: [ut(mt(e.from, e.to), "km"), ", tiderne er lokale"] }),
+			e.from && e.to && /* @__PURE__ */ k.jsxs("small", { children: [pt(_t(e.from, e.to), "km"), ", tiderne er lokale"] }),
 			e.no.startsWith("PC") && t ? /* @__PURE__ */ k.jsx("button", {
 				onClick: async () => {
 					i("Leder …");
@@ -9605,7 +9621,7 @@ function Tt({ f: e }) {
 		]
 	});
 }
-var Et = {
+var nn = {
 	disarmed: "Slået fra",
 	armed_away: "Slået til",
 	armed_home: "Slået til, hjemme",
@@ -9613,9 +9629,9 @@ var Et = {
 	triggered: "ALARM",
 	arming: "Slår til",
 	pending: "Venter"
-}, en = {
+}, rn = {
 	nyheder: function() {
-		let { config: e, news: t } = C(), [n, r] = _.useState("24h"), { data: i, error: a } = bt(`news?category=${t}&period=${n}`, 6e5), [o, s] = _.useState(null), [c, l] = _.useState(""), [u, d] = _.useState(""), f = t + n, p = o?.k === f ? o : null, m = () => {
+		let { config: e, news: t } = C(), [n, r] = _.useState("24h"), { data: i, error: a } = Ct(`news?category=${t}&period=${n}`, 6e5), [o, s] = _.useState(null), [c, l] = _.useState(""), [u, d] = _.useState(""), f = t + n, p = o?.k === f ? o : null, m = () => {
 			s({
 				k: f,
 				busy: !0
@@ -9629,9 +9645,9 @@ var Et = {
 			}));
 		}, h = p?.text ?? (i?.items.length ? `Nyheder om ${i.label}. ` + i.items.slice(0, 5).map((e) => e.title).join(". ") : "");
 		return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [
-			/* @__PURE__ */ k.jsx(St, {
+			/* @__PURE__ */ k.jsx(Tt, {
 				title: "Nyheder",
-				sub: i ? `${i.items.length} artikler, ${pt(i.fetched_at)}` : "Henter"
+				sub: i ? `${i.items.length} artikler, ${gt(i.fetched_at)}` : "Henter"
 			}),
 			/* @__PURE__ */ k.jsx("div", {
 				className: "tabs",
@@ -9657,7 +9673,7 @@ var Et = {
 			/* @__PURE__ */ k.jsx("div", {
 				className: "btns",
 				children: /* @__PURE__ */ k.jsx("button", {
-					onClick: () => void nt("nyhedsrejse"),
+					onClick: () => void at("nyhedsrejse"),
 					children: "Flyv til verdens nyheder"
 				})
 			}),
@@ -9669,19 +9685,19 @@ var Et = {
 					children: "Opsummér med Claude"
 				})
 			}),
-			p?.busy && /* @__PURE__ */ k.jsx(Ct, { children: "Claude læser overskrifterne …" }),
-			p?.err && /* @__PURE__ */ k.jsx(Ct, {
+			p?.busy && /* @__PURE__ */ k.jsx(Et, { children: "Claude læser overskrifterne …" }),
+			p?.err && /* @__PURE__ */ k.jsx(Et, {
 				bad: !0,
 				children: p.err
 			}),
 			p?.text && /* @__PURE__ */ k.jsxs("div", {
 				className: "summary",
-				children: [/* @__PURE__ */ k.jsx("p", { children: p.text }), /* @__PURE__ */ k.jsxs("small", { children: ["Skrevet af Claude ud fra overskrifterne herunder, ", pt(p.at)] })]
+				children: [/* @__PURE__ */ k.jsx("p", { children: p.text }), /* @__PURE__ */ k.jsxs("small", { children: ["Skrevet af Claude ud fra overskrifterne herunder, ", gt(p.at)] })]
 			}),
 			h && /* @__PURE__ */ k.jsxs("div", {
 				className: "speak",
 				children: [e.tts && /* @__PURE__ */ k.jsx("button", {
-					onClick: () => at(h),
+					onClick: () => ct(h),
 					children: "Læs op her"
 				}), e.speakers.length > 0 && /* @__PURE__ */ k.jsxs(k.Fragment, { children: [/* @__PURE__ */ k.jsxs("select", {
 					value: c,
@@ -9705,12 +9721,12 @@ var Et = {
 					children: "Læs op"
 				})] })]
 			}),
-			u && /* @__PURE__ */ k.jsx(Ct, { children: u }),
-			a && /* @__PURE__ */ k.jsxs(Ct, {
+			u && /* @__PURE__ */ k.jsx(Et, { children: u }),
+			a && /* @__PURE__ */ k.jsxs(Et, {
 				bad: !0,
 				children: ["Nyhederne kan ikke hentes: ", a]
 			}),
-			i?.errors?.length > 0 && /* @__PURE__ */ k.jsx(Ct, { children: "En af kilderne svarer ikke lige nu." }),
+			i?.errors?.length > 0 && /* @__PURE__ */ k.jsx(Et, { children: "En af kilderne svarer ikke lige nu." }),
 			i?.items.map((e) => /* @__PURE__ */ k.jsxs("a", {
 				className: "item",
 				href: e.url,
@@ -9719,28 +9735,28 @@ var Et = {
 				children: [/* @__PURE__ */ k.jsx("b", { children: e.title }), /* @__PURE__ */ k.jsxs("small", { children: [
 					e.source,
 					", ",
-					pt(e.t)
+					gt(e.t)
 				] })]
 			}, e.url)),
-			i && !i.items.length && /* @__PURE__ */ k.jsx(Ct, { children: "Ingen artikler i den periode." })
+			i && !i.items.length && /* @__PURE__ */ k.jsx(Et, { children: "Ingen artikler i den periode." })
 		] });
 	},
 	rejse: function() {
-		let { trip: e, config: t, privacy: n } = C(), r = xt(1e4), i = bt("weather/at?lat=25.13&lon=55.12", 9e5).data, a = t.home;
-		if (!e) return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [/* @__PURE__ */ k.jsx(St, { title: "Rejse" }), /* @__PURE__ */ k.jsx(Ct, { children: t.trip ? "Rejseplanen kan ikke læses fra Home Assistant lige nu." : "Vælg et rejse-dashboard i appens indstillinger." })] });
+		let { trip: e, config: t, privacy: n } = C(), r = wt(1e4), i = Ct("weather/at?lat=25.13&lon=55.12", 9e5).data, a = t.home;
+		if (!e) return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [/* @__PURE__ */ k.jsx(Tt, { title: "Rejse" }), /* @__PURE__ */ k.jsx(Et, { children: t.trip ? "Rejseplanen kan ikke læses fra Home Assistant lige nu." : "Vælg et rejse-dashboard i appens indstillinger." })] });
 		let o = (e) => e && (() => {
 			ve(e, 2500).then(() => ye([e], "amber"));
 		}), s = i?.weather?.data?.current, c = i?.sea?.data;
 		return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [
-			/* @__PURE__ */ k.jsx(St, {
+			/* @__PURE__ */ k.jsx(Tt, {
 				title: e.title,
-				sub: n ? "Private detaljer er skjult" : `Afrejse ${ft(e.departure, "Europe/Copenhagen")}`
+				sub: n ? "Private detaljer er skjult" : `Afrejse ${ht(e.departure, "Europe/Copenhagen")}`
 			}),
-			/* @__PURE__ */ k.jsx(wt, { iso: e.departure }),
+			/* @__PURE__ */ k.jsx(en, { iso: e.departure }),
 			/* @__PURE__ */ k.jsxs("div", {
 				className: "btns",
 				children: [/* @__PURE__ */ k.jsx("button", {
-					onClick: () => void we(e),
+					onClick: () => void et(e),
 					children: "Vis hele ruten"
 				}), /* @__PURE__ */ k.jsx("button", {
 					onClick: () => void ve({
@@ -9752,21 +9768,21 @@ var Et = {
 			}),
 			/* @__PURE__ */ k.jsx(A, {
 				k: "Klokken i Dubai",
-				children: dt(r, "Asia/Dubai")
+				children: mt(r, "Asia/Dubai")
 			}),
 			s && /* @__PURE__ */ k.jsxs(A, {
 				k: "Vejret i Dubai",
 				children: [
-					ut(s.temperature_2m, "°C"),
+					pt(s.temperature_2m, "°C"),
 					", ",
-					gt(s.weather_code).toLowerCase()
+					yt(s.weather_code).toLowerCase()
 				]
 			}),
 			c?.sea_surface_temperature != null && /* @__PURE__ */ k.jsx(A, {
 				k: "Havet ved Dubai",
-				children: ut(c.sea_surface_temperature, "°C", 1)
+				children: pt(c.sea_surface_temperature, "°C", 1)
 			}),
-			!n && /* @__PURE__ */ k.jsxs(k.Fragment, { children: [/* @__PURE__ */ k.jsx("h3", { children: "Fly" }), e.flights.map((e) => /* @__PURE__ */ k.jsx(Tt, { f: e }, e.no))] }),
+			!n && /* @__PURE__ */ k.jsxs(k.Fragment, { children: [/* @__PURE__ */ k.jsx("h3", { children: "Fly" }), e.flights.map((e) => /* @__PURE__ */ k.jsx(tn, { f: e }, e.no))] }),
 			/* @__PURE__ */ k.jsx("h3", { children: "Hoteller" }),
 			e.hotels.map((e) => /* @__PURE__ */ k.jsxs("button", {
 				className: "item",
@@ -9791,7 +9807,7 @@ var Et = {
 				className: "item line",
 				onClick: o(e) || void 0,
 				children: [/* @__PURE__ */ k.jsx("b", { children: e.name }), /* @__PURE__ */ k.jsxs("small", { children: [
-					ut(mt(a, e), "km"),
+					pt(_t(a, e), "km"),
 					" fra ",
 					a.name
 				] })]
@@ -9799,14 +9815,14 @@ var Et = {
 		] });
 	},
 	hus: function() {
-		let { data: e, error: t } = bt("home", 1e4), n = C((e) => e.privacy);
-		if (!e) return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [/* @__PURE__ */ k.jsx(St, { title: "Huset" }), /* @__PURE__ */ k.jsx(Ct, {
+		let { data: e, error: t } = Ct("home", 1e4), n = C((e) => e.privacy);
+		if (!e) return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [/* @__PURE__ */ k.jsx(Tt, { title: "Huset" }), /* @__PURE__ */ k.jsx(Et, {
 			bad: !!t,
 			children: t ?? "Henter …"
 		})] });
 		let r = e.openings.filter((e) => e.open), i = e.rooms.length ? e.rooms.reduce((e, t) => e + t.temp, 0) / e.rooms.length : null, a = e.smoke.filter((e) => e.on);
 		return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [
-			/* @__PURE__ */ k.jsx(St, {
+			/* @__PURE__ */ k.jsx(Tt, {
 				title: "Huset",
 				sub: e.connected ? "Direkte fra Home Assistant" : "Ingen forbindelse til Home Assistant. Tallene er de sidst kendte."
 			}),
@@ -9817,18 +9833,18 @@ var Et = {
 			/* @__PURE__ */ k.jsxs("div", {
 				className: "tiles",
 				children: [
-					/* @__PURE__ */ k.jsxs("div", { children: [/* @__PURE__ */ k.jsx("small", { children: "Strøm nu" }), /* @__PURE__ */ k.jsx("b", { children: e.power ? ut(e.power.value, e.power.unit) : "Ingen måler" })] }),
-					/* @__PURE__ */ k.jsxs("div", { children: [/* @__PURE__ */ k.jsx("small", { children: "Strøm i dag" }), /* @__PURE__ */ k.jsx("b", { children: e.energy_today ? ut(e.energy_today.unit === "Wh" ? e.energy_today.value / 1e3 : e.energy_today.value, "kWh", 1) : "Ingen måler" })] }),
-					/* @__PURE__ */ k.jsxs("div", { children: [/* @__PURE__ */ k.jsx("small", { children: "Pris nu" }), /* @__PURE__ */ k.jsx("b", { children: e.price ? ut(e.price.value, "kr/kWh", 2) : "Ukendt" })] }),
-					/* @__PURE__ */ k.jsxs("div", { children: [/* @__PURE__ */ k.jsx("small", { children: "Vand" }), /* @__PURE__ */ k.jsx("b", { children: e.water ? ut(e.water.value, e.water.unit, 2) : "Ingen måler" })] })
+					/* @__PURE__ */ k.jsxs("div", { children: [/* @__PURE__ */ k.jsx("small", { children: "Strøm nu" }), /* @__PURE__ */ k.jsx("b", { children: e.power ? pt(e.power.value, e.power.unit) : "Ingen måler" })] }),
+					/* @__PURE__ */ k.jsxs("div", { children: [/* @__PURE__ */ k.jsx("small", { children: "Strøm i dag" }), /* @__PURE__ */ k.jsx("b", { children: e.energy_today ? pt(e.energy_today.unit === "Wh" ? e.energy_today.value / 1e3 : e.energy_today.value, "kWh", 1) : "Ingen måler" })] }),
+					/* @__PURE__ */ k.jsxs("div", { children: [/* @__PURE__ */ k.jsx("small", { children: "Pris nu" }), /* @__PURE__ */ k.jsx("b", { children: e.price ? pt(e.price.value, "kr/kWh", 2) : "Ukendt" })] }),
+					/* @__PURE__ */ k.jsxs("div", { children: [/* @__PURE__ */ k.jsx("small", { children: "Vand" }), /* @__PURE__ */ k.jsx("b", { children: e.water ? pt(e.water.value, e.water.unit, 2) : "Ingen måler" })] })
 				]
 			}),
 			e.weather && /* @__PURE__ */ k.jsxs(A, {
 				k: "Udenfor",
 				children: [
-					ut(e.weather.temperature, "°C"),
+					pt(e.weather.temperature, "°C"),
 					", ",
-					vt(e.weather.state).toLowerCase()
+					xt(e.weather.state).toLowerCase()
 				]
 			}),
 			/* @__PURE__ */ k.jsx(A, {
@@ -9837,13 +9853,13 @@ var Et = {
 			}),
 			/* @__PURE__ */ k.jsx(A, {
 				k: "Gennemsnit inde",
-				children: ut(i, "°C", 1)
+				children: pt(i, "°C", 1)
 			}),
 			/* @__PURE__ */ k.jsx(A, {
 				k: "Døre og vinduer",
 				children: r.length ? `${r.length} åbne` : "Alle er lukkede"
 			}),
-			!n && r.map((e) => /* @__PURE__ */ k.jsxs(Ct, { children: [e.name, " er åben"] }, e.name)),
+			!n && r.map((e) => /* @__PURE__ */ k.jsxs(Et, { children: [e.name, " er åben"] }, e.name)),
 			/* @__PURE__ */ k.jsx(A, {
 				k: "Røgalarmer",
 				children: e.smoke.length ? a.length ? "Røg registreret" : `${e.smoke.length} i orden` : "Ingen fundet"
@@ -9857,15 +9873,15 @@ var Et = {
 				]
 			}), e.alarms.map((e) => /* @__PURE__ */ k.jsx(A, {
 				k: e.name,
-				children: Et[e.state] ?? e.state
+				children: nn[e.state] ?? e.state
 			}, e.name))] }),
-			n && /* @__PURE__ */ k.jsx(Ct, { children: "Alarm, personer og åbne døre er skjult i privat visning." }),
+			n && /* @__PURE__ */ k.jsx(Et, { children: "Alarm, personer og åbne døre er skjult i privat visning." }),
 			/* @__PURE__ */ k.jsx("h3", { children: "Rum" }),
 			/* @__PURE__ */ k.jsx("div", {
 				className: "rooms",
 				children: e.rooms.map((e, t) => /* @__PURE__ */ k.jsxs("div", {
 					className: e.heating ? "hot" : "",
-					children: [/* @__PURE__ */ k.jsx("span", { children: n ? `Rum ${t + 1}` : e.name }), /* @__PURE__ */ k.jsx("b", { children: ut(e.temp, "°", 1) })]
+					children: [/* @__PURE__ */ k.jsx("span", { children: n ? `Rum ${t + 1}` : e.name }), /* @__PURE__ */ k.jsx("b", { children: pt(e.temp, "°", 1) })]
 				}, e.name + t))
 			}),
 			/* @__PURE__ */ k.jsx("h3", { children: "Sonos" }),
@@ -9877,7 +9893,7 @@ var Et = {
 			e.batteries_low.length ? e.batteries_low.map((e) => /* @__PURE__ */ k.jsxs(A, {
 				k: e.name,
 				children: [e.level, " %"]
-			}, e.name)) : /* @__PURE__ */ k.jsxs(Ct, { children: [
+			}, e.name)) : /* @__PURE__ */ k.jsxs(Et, { children: [
 				"Alle ",
 				e.batteries_total,
 				" batterier er over 20 %."
@@ -9886,7 +9902,7 @@ var Et = {
 	},
 	system: function() {
 		let e = C((e) => e.status), t = C((e) => e.config?.version);
-		if (!e) return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [/* @__PURE__ */ k.jsx(St, { title: "System" }), /* @__PURE__ */ k.jsx(Ct, {
+		if (!e) return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [/* @__PURE__ */ k.jsx(Tt, { title: "System" }), /* @__PURE__ */ k.jsx(Et, {
 			bad: !0,
 			children: "Serveren svarer ikke."
 		})] });
@@ -9895,7 +9911,7 @@ var Et = {
 			children: e ? t : n
 		}), r = e.server.uptime;
 		return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [
-			/* @__PURE__ */ k.jsx(St, {
+			/* @__PURE__ */ k.jsx(Tt, {
 				title: "System",
 				sub: `Version ${t}`
 			}),
@@ -9921,15 +9937,15 @@ var Et = {
 			}),
 			/* @__PURE__ */ k.jsx(A, {
 				k: "Serverbelastning",
-				children: ut(e.server.load, "%")
+				children: pt(e.server.load, "%")
 			}),
 			/* @__PURE__ */ k.jsx(A, {
 				k: "Ledig plads",
-				children: ut(e.server.disk_free_gb, "GB")
+				children: pt(e.server.disk_free_gb, "GB")
 			}),
 			/* @__PURE__ */ k.jsx(A, {
 				k: "Oppetid",
-				children: r < 5400 ? ut(r / 60, "min") : ut(r / 3600, "timer")
+				children: r < 5400 ? pt(r / 60, "min") : pt(r / 3600, "timer")
 			}),
 			/* @__PURE__ */ k.jsx(A, {
 				k: "Åbne skærme",
@@ -9940,25 +9956,25 @@ var Et = {
 				k: e,
 				children: /* @__PURE__ */ k.jsx("span", {
 					className: t.ok ? "good" : "warn",
-					children: t.ok ? pt(t.at) : t.error
+					children: t.ok ? gt(t.at) : t.error
 				})
 			}, e)),
-			/* @__PURE__ */ k.jsx(Ct, { children: "Fly, satellitter, vejr og kameraer hentes af God's Eye View. Deres status står i DATA LAYERS." })
+			/* @__PURE__ */ k.jsx(Et, { children: "Fly, satellitter, vejr og kameraer hentes af God's Eye View. Deres status står i DATA LAYERS." })
 		] });
 	}
-}, tn = [
+}, an = [
 	["jarvis", "JARVIS"],
 	["nyheder", "NYHEDER"],
 	["rejse", "REJSE"],
 	["hus", "HUSET"],
 	["system", "SYSTEM"]
-], nn = {
+], on = {
 	klar: "KLAR",
 	lytter: "LYTTER",
 	taenker: "TÆNKER",
 	taler: "TALER",
 	fejl: "FEJL"
-}, rn = [
+}, sn = [
 	["hjem", "Bornholm"],
 	["fly", "Fly"],
 	["cockpit", "Cockpit"],
@@ -9974,12 +9990,12 @@ var Et = {
 	["verden", "Hele jorden"],
 	["demo", "Demo"]
 ];
-function an() {
+function cn() {
 	let e = C(), [t, n] = _.useState("");
 	return /* @__PURE__ */ k.jsxs(k.Fragment, { children: [
 		/* @__PURE__ */ k.jsxs("header", {
 			className: "phead",
-			children: [/* @__PURE__ */ k.jsx("h2", { children: "JARVIS" }), /* @__PURE__ */ k.jsx("p", { children: nn[e.jarvis] })]
+			children: [/* @__PURE__ */ k.jsx("h2", { children: "JARVIS" }), /* @__PURE__ */ k.jsx("p", { children: on[e.jarvis] })]
 		}),
 		/* @__PURE__ */ k.jsxs("div", {
 			className: "ask",
@@ -9987,7 +10003,7 @@ function an() {
 				className: "mic " + e.jarvis,
 				style: { "--lv": e.level },
 				disabled: !e.config?.stt,
-				onClick: () => void ct(),
+				onClick: () => void dt(),
 				"aria-label": "Tal til Jarvis",
 				children: /* @__PURE__ */ k.jsx("svg", {
 					viewBox: "0 0 24 24",
@@ -10001,7 +10017,7 @@ function an() {
 				})
 			}), /* @__PURE__ */ k.jsx("form", {
 				onSubmit: (e) => {
-					e.preventDefault(), t.trim() && (rt(t.trim()), n(""));
+					e.preventDefault(), t.trim() && (ot(t.trim()), n(""));
 				},
 				children: /* @__PURE__ */ k.jsx("input", {
 					value: t,
@@ -10013,8 +10029,8 @@ function an() {
 		}),
 		/* @__PURE__ */ k.jsx("div", {
 			className: "quick",
-			children: rn.map(([e, t]) => /* @__PURE__ */ k.jsx("button", {
-				onClick: () => void nt(e),
+			children: sn.map(([e, t]) => /* @__PURE__ */ k.jsx("button", {
+				onClick: () => void at(e),
 				children: t
 			}, e))
 		}),
@@ -10037,38 +10053,40 @@ function an() {
 		}, t))
 	] });
 }
-var on = document.createElement("div");
-on.id = "jwc";
+var ln = document.createElement("div");
+ln.id = "jwc";
 for (let e of [
 	"keydown",
 	"keyup",
 	"keypress"
-]) on.addEventListener(e, (e) => {
+]) ln.addEventListener(e, (e) => {
 	e.key !== "Escape" && e.stopPropagation();
 });
 document.addEventListener("click", (e) => {
 	let t = e.target.closest?.("#gev-voice-button,#gev-chat-button");
-	t && C.getState().config?.jarvis && (e.preventDefault(), e.stopImmediatePropagation(), C.getState().open("jarvis"), t.id === "gev-voice-button" && ct());
-}, !0), document.body.append(on), v.createRoot(on).render(/* @__PURE__ */ k.jsx(function() {
-	let e = C(), t = e.panel && e.panel !== "jarvis" ? en[e.panel] : null;
+	t && C.getState().config?.jarvis && (e.preventDefault(), e.stopImmediatePropagation(), C.getState().open("jarvis"), t.id === "gev-voice-button" && dt());
+}, !0), document.body.append(ln), v.createRoot(ln).render(/* @__PURE__ */ k.jsx(function() {
+	let e = C(), t = e.panel && e.panel !== "jarvis" ? rn[e.panel] : null;
 	return _.useEffect(() => {
 		let e = () => ee("config").then((e) => C.setState({ config: e })).catch(() => setTimeout(e, 4e3));
 		e();
 		let t = () => {
 			document.hidden || ee("status").then((e) => C.setState({ status: e })).catch(() => C.setState({ status: null }));
 		};
-		t(), ot();
-		let n = setInterval(t, 15e3), r = setInterval(() => void ot(), 9e5);
+		t(), lt();
+		let n = setInterval(t, 15e3), r = setInterval(() => void lt(), 9e5);
 		x((e) => {
-			e.type === "command" && (C.setState({ reply: e.text }), pe().then(() => tt(e.action, e.data, at)).then(() => {
+			e.type === "command" && (C.setState({ reply: e.text }), pe().then(() => rt(e.action, e.data, ct)).then(() => {
 				C.getState().jarvis === "fejl" && C.setState({ jarvis: "klar" });
-			}).catch((e) => C.setState({
-				reply: `Kloden kunne ikke udføre det: ${e.message}`,
-				jarvis: "fejl"
-			})));
+			}).catch((e) => {
+				e.message !== "afløst" && C.setState({
+					reply: `Kloden kunne ikke udføre det: ${e.message}`,
+					jarvis: "fejl"
+				});
+			}));
 		}, () => {});
 		let i = (e) => {
-			e.key === "Escape" && C.getState().tour && nt("stop");
+			e.key === "Escape" && C.getState().tour && at("stop");
 		};
 		return window.addEventListener("keydown", i, !0), () => {
 			clearInterval(n), clearInterval(r), window.removeEventListener("keydown", i, !0);
@@ -10092,7 +10110,7 @@ document.addEventListener("click", (e) => {
 			"aria-label": "Jarvis",
 			children: [/* @__PURE__ */ k.jsxs("nav", {
 				className: "jt",
-				children: [tn.map(([t, n]) => /* @__PURE__ */ k.jsx("button", {
+				children: [an.map(([t, n]) => /* @__PURE__ */ k.jsx("button", {
 					className: e.panel === t ? "on" : "",
 					onClick: () => e.open(t),
 					children: n
@@ -10103,7 +10121,7 @@ document.addEventListener("click", (e) => {
 				})]
 			}), /* @__PURE__ */ k.jsx("div", {
 				className: "scroll",
-				children: t ? /* @__PURE__ */ k.jsx(t, {}) : /* @__PURE__ */ k.jsx(an, {})
+				children: t ? /* @__PURE__ */ k.jsx(t, {}) : /* @__PURE__ */ k.jsx(cn, {})
 			}, e.panel)]
 		}),
 		(e.heard || e.reply || e.tour) && /* @__PURE__ */ k.jsxs("div", {
@@ -10115,7 +10133,7 @@ document.addEventListener("click", (e) => {
 				e.tour && /* @__PURE__ */ k.jsxs("div", {
 					className: "tour",
 					children: [/* @__PURE__ */ k.jsx("span", { children: e.tour }), /* @__PURE__ */ k.jsx("button", {
-						onClick: () => void nt("stop"),
+						onClick: () => void at("stop"),
 						children: "STOP"
 					})]
 				})
