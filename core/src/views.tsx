@@ -4,7 +4,7 @@ import { get } from './store';
 const N = (v: number | null | undefined, d = 0) => (v == null ? '–' : v.toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const T = (s: string | number) => new Date(s).toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
 const D = (d: Date) => d.toLocaleDateString('da-DK', { weekday: 'long' }), css = (o: Record<string, string | number>) => o as CSSProperties;
-const Big = ({ v, u, s }: { v: ReactNode; u?: string; s?: ReactNode }) => <div className="big"><b>{v}</b>{u && <i>{u}</i>}{s && <p>{s}</p>}</div>;
+const Big = ({ v, u, s }: { v: ReactNode; u?: string; s?: ReactNode }) => <div className="big"><b>{v}{u === '°' && u}</b>{u && u !== '°' && <i>{u}</i>}{s && <p>{s}</p>}</div>;
 const Off = ({ what, how }: { what: string; how: string }) => <div className="off"><b>{what} er ikke forbundet</b><p>{how}</p></div>;
 
 function Kalender({ d }: { d: any }) {
@@ -85,8 +85,8 @@ function Rejse({ d }: { d: any }) {
   const left = Math.max(0, +new Date(d.departure) - Date.now()), day = Math.floor(left / 864e5);
   return <div className="rejse"><div className="tal"><Big v={day} u="dage" s={d.title} />{d.weather && <Big v={N(d.weather.temp)} u="°" s={d.weather.place} />}</div>
     <ol>{d.days.map((x: any, i: number) => <li key={i} style={css({ '--i': i })}><time>{new Date(x.date).toLocaleDateString('da-DK', { day: 'numeric', month: 'short' })}</time><b>{x.title}</b><small>{x.place}</small></li>)}</ol>
-    <div className="to"><section><h3>Fly</h3>{d.flights.map((f: any, i: number) => <p key={i}><b>{f.no}</b> {f.from?.name ?? ''} → {f.to?.name ?? ''} <small>{f.dep ?? ''}{f.arr ? `–${f.arr}` : ''}</small></p>)}</section><section><h3>Hoteller</h3>{d.hotels.map((h: any, i: number) => <p key={i}><b>{h.name}</b> <small className={h.confirmed ? '' : 'mangler'}>{h.confirmed ? 'bekræftet' : 'ikke bekræftet'}</small></p>)}</section></div>
-    <footer>Tiderne er fra din rejseplan, ikke live flystatus. <button className="link" onClick={() => show('verden')}>Vis kloden</button></footer></div>;
+    <div className="to"><section><h3>Fly</h3>{d.flights.map((f: any, i: number) => <p key={i}><b>{f.no}</b> {f.from?.name ?? ''} → {f.to?.name ?? ''} <small>{f.date ? new Date(f.date).toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }) + ' ' : ''}{f.dep ?? ''}{f.arr ? `–${f.arr}` : ''}</small></p>)}</section><section><h3>Hoteller</h3>{d.hotels.map((h: any, i: number) => <p key={i}><b>{h.name}</b> <small className={h.confirmed ? '' : 'mangler'}>{h.confirmed ? 'bekræftet' : 'ikke bekræftet'}</small></p>)}</section></div>
+    <footer>Lokale tider fra din rejseplan, ikke live flystatus. <button className="link" onClick={() => show('verden')}>Vis kloden</button></footer></div>;
 }
 function Executive({ d }: { d: any }) {
   const [out, setOut] = useState(''), [busy, setBusy] = useState(''), [notes, setNotes] = useState(''), [file, setFile] = useState<File | null>(null), pick = useRef<HTMLInputElement>(null);
