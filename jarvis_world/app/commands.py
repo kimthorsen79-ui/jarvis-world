@@ -62,7 +62,7 @@ QUESTION = re.compile(r"^(hvad|hvem|hvor|hvornår|hvorfor|hvordan|hvilke|er der|
 
 
 # Dansk talegenkendelse skriver ofte navnet som "jobvis", "Job, hvis" eller lignende.
-NAME = re.compile(r"^\W*(?:(?:hey|hej|hi|ej|ja|er)\b\W*)?(?:j[aoeæøå]\w{0,3}?\W*h?[vf]i[sz]?|jarv|jar|job)\b\W*", re.I)
+NAME = re.compile(r"^\W*(?:(?:hey|hej|hi|ej|ja|er|det|de)\b\W*)?(?:j[aoeæøå]\w{0,3}?\W*h?[vf]i[sz]?|jarv|jar|job)\b\W*|^\W*(?:hey|hej|det|de|der|ja)\W+(?:jo[bp]\w*|jar\w*)(?:\W*h?vis)?\b\W*", re.I)
 
 
 def without_name(text: str) -> str:

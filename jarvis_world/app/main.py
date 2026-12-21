@@ -332,7 +332,7 @@ async def wake_ws(sock: WebSocket):
         log.debug("Aktiveringsord stoppet: %s", type(err).__name__)
     finally:
         wakers.discard(sock)
-        with contextlib.suppress(RuntimeError):
+        with contextlib.suppress(RuntimeError, WebSocketDisconnect):
             await sock.close()
 
 
