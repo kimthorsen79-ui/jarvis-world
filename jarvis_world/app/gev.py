@@ -92,6 +92,10 @@ class GodsEye:
         if hit and request.method == "GET":
             return self._text(*hit, request)
         headers = {k: v for k, v in request.headers.items() if k not in DROP and not k.startswith(("x-", "sec-fetch"))}
+        if not os.path.splitext(path)[1] or path.endswith((".html", ".js", ".css")):
+            # Originalens ETag kender ikke portens tilføjelser, så "uændret" ville give en gammel side.
+            for k in ("if-none-match", "if-modified-since"):
+                headers.pop(k, None)
         headers |= {"Host": "localhost:4173", "Accept-Encoding": "identity"}
         if request.method != "GET" or "origin" in request.headers:
             headers["Origin"] = "http://localhost:4173"
@@ -108,6 +112,10 @@ class GodsEye:
             out["content-security-policy"] = out["content-security-policy"].replace("frame-ancestors 'none'", "frame-ancestors 'self'")
         if up.status_code == 200 and request.method == "GET" and not path.startswith("/api/") and any(t in kind for t in REWRITE):
             body = (await up.aread()).replace(BASE, prefix.encode())
+            out.pop("etag", None)
+            out.pop("last-modified", None)
+            if "text/html" in kind:
+                out["cache-control"] = "no-store"
             await up.aclose()
             if "text/html" in kind:
                 tags = f'<script src="{prefix}/jarvis/static/shim.js?v={VERSION}" data-base="{prefix}"></script>'
