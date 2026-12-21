@@ -1,0 +1,62 @@
+name: "JARVIS World Command Center"
+version: "3.1.0"
+slug: jarvis_world
+description: "God's Eye View styret af Jarvis på dansk, med rejse, nyheder og husstatus"
+arch: [amd64]
+init: false
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8099
+ingress_stream: true
+panel_icon: mdi:eye-circle-outline
+panel_title: JARVIS WORLD
+panel_admin: true
+homeassistant_api: true
+services: ["mqtt:want"]
+watchdog: http://[HOST]:[PORT:8099]/jarvis/api/config
+options:
+  home_name: ""
+  conversation_agent: ""
+  ai_task_entity: ""
+  stt_entity: ""
+  tts_entity: ""
+  tts_voice: ""
+  speakers: []
+  blocked_speaker_words: ["køkken", "kokken", "frame"]
+  trip_dashboard: ""
+  trip_title: ""
+  power_entity: ""
+  energy_today_entity: ""
+  price_entity: ""
+  home_exclude: []
+  log_level: info
+schema:
+  home_name: str?
+  home_latitude: float(-90,90)?
+  home_longitude: float(-180,180)?
+  conversation_agent: str?
+  ai_task_entity: str?
+  stt_entity: str?
+  tts_entity: str?
+  tts_voice: str?
+  language: str?
+  speakers: [str]
+  blocked_speaker_words: [str]
+  trip_dashboard: str?
+  trip_title: str?
+  power_entity: str?
+  energy_today_entity: str?
+  price_entity: str?
+  cost_today_entity: str?
+  water_entity: str?
+  home_exclude: [str]
+  tv_player: str?
+  tv_url: str?
+  google_maps_api_key: password?
+  cesium_ion_token: password?
+  opensky_client_id: str?
+  opensky_client_secret: password?
+  firms_map_key: password?
+  contact: str?
+  log_level: list(debug|info|warning|error)
