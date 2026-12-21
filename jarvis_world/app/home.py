@@ -7,7 +7,7 @@ from .ha import HomeAssistant
 
 BAD = {"unavailable", "unknown", None, ""}
 # Temperaturer, der måler et apparat og ikke rummet.
-NOT_ROOM = re.compile(r"cpu|processor|chip|device|enhed|vand|water|frys|freez|køle|koele|fridge|server|disk|nas|gpu|batter|board|flow|ovn", re.I)
+NOT_ROOM = re.compile(r"cpu|processor|chip|vand|outdoor|udetemp|udend|water|frys|freez|køle|koele|fridge|server|disk|nas|gpu|batter|board|flow|ovn", re.I)
 OPEN = ("window", "door", "opening", "garage_door")
 ALARM = {"disarmed": "frakoblet", "armed_away": "tilkoblet, ude", "armed_home": "tilkoblet, hjemme", "armed_night": "tilkoblet, nat", "arming": "tilkobler", "pending": "afventer", "triggered": "UDLØST"}
 
