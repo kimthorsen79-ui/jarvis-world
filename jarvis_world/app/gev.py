@@ -15,6 +15,8 @@ from fastapi import Request, Response
 from starlette.background import BackgroundTask
 from starlette.responses import JSONResponse, StreamingResponse
 
+from . import VERSION
+
 log = logging.getLogger("jwc.gev")
 ORIGIN = os.getenv("JWC_GEV", "http://127.0.0.1:4173")
 BASE = b"/__JWC_BASE__"
@@ -108,9 +110,9 @@ class GodsEye:
             body = (await up.aread()).replace(BASE, prefix.encode())
             await up.aclose()
             if "text/html" in kind:
-                tags = f'<script src="{prefix}/jarvis/static/shim.js" data-base="{prefix}"></script>'
+                tags = f'<script src="{prefix}/jarvis/static/shim.js?v={VERSION}" data-base="{prefix}"></script>'
                 body = body.replace(b"<head>", b"<head>" + tags.encode(), 1).replace(
-                    b"</head>", f'<link rel="stylesheet" href="{prefix}/jarvis/static/bridge.css"><script type="module" src="{prefix}/jarvis/static/bridge.js"></script></head>'.encode(), 1)
+                    b"</head>", f'<link rel="stylesheet" href="{prefix}/jarvis/static/bridge.css?v={VERSION}"><script type="module" src="{prefix}/jarvis/static/bridge.js?v={VERSION}"></script></head>'.encode(), 1)
                 body = re.sub(rb'(href|src)="/(?!/|api/hassio_ingress)', rb'\1="' + prefix.encode() + b"/", body)
             elif "/assets/" in path and len(self.cache) < 900:
                 self.cache[key] = (body, out)
