@@ -10022,8 +10022,8 @@ async function fn(e, t) {
 		reply: "",
 		jarvis: t ? "taenker" : "klar"
 	}), t) try {
-		let { text: t } = await (await ne("listen", ft(e, an), "audio/wav")).json(), n = String(t ?? "").replace(/^\W*((hey|hej|hi|ej|ja)\W+)?(jarvis|javis|jervis|charvis)\b\W*/i, "").trim();
-		n ? await ot(n, !0) : C.setState({
+		let { text: t } = await (await ne("listen", ft(e, an), "audio/wav")).json();
+		t ? await ot(t, !0) : C.setState({
 			jarvis: "klar",
 			reply: "Jeg forstod det ikke. Sig \"Hey Jarvis\" igen."
 		});
