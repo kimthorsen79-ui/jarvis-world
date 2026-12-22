@@ -10,6 +10,7 @@ import { answer, ask, connect, hooks, linger, mic, open, press, setKind, setProf
 import { direct } from './director';
 import * as sfx from './sfx';
 import { get, set, use, watch, type Kind } from './store';
+import { OF_VIEW, TASKS, task } from './task';
 import { VIEWS } from './views';
 (window as any).__JARVIS_CORE = true;
 let core: Core;
@@ -64,16 +65,16 @@ function App() {
   }, []);
   useEffect(() => { if (s.view || s.phase !== 'klar' || !s.reply || s.boot) return; const t = setTimeout(() => set({ reply: '', heard: '' }), 20000 + s.reply.length * 40); return () => clearTimeout(t); }, [s.view, s.phase, s.reply, s.boot]);
   useEffect(() => { if (cmd !== null) box.current?.focus(); }, [cmd !== null]);
-  const world = s.view === 'verden' && s.land === 2, away = s.view === 'verden' && !world, busy = s.phase !== 'klar' && s.phase !== 'fejl', tv = s.kind === 'tv', drag = useRef<[number, number] | null>(null);
-  return <div className={`app ${s.phase} ${away ? 'solo rejser' + (s.land ? ' ankommer' : '') : s.view ? 'has v-' + s.view : 'solo'} ${near || more ? 'near' : ''} ${s.saver ? 'saver' : ''} ${s.only ? 'only' : ''} ${s.night ? 'nat' : ''} ${s.calm ? 'ro' : ''} ${s.online ? '' : 'offline'} ${s.kind} ${s.awake ? 'awake' : 'asleep'}`}>
+  const job = TASKS[task(s)], world = s.view === 'verden' && s.land === 2, away = s.view === 'verden' && !world, busy = s.phase !== 'klar' && s.phase !== 'fejl', tv = s.kind === 'tv', drag = useRef<[number, number] | null>(null);
+  return <div className={`app ${s.phase} ${away ? 'solo rejser' + (s.land ? ' ankommer' : '') : s.view ? 'has v-' + s.view : 'solo'} ${near || more ? 'near' : ''} ${s.saver ? 'saver' : ''} ${s.only ? 'only' : ''} ${s.night ? 'nat' : ''} ${s.calm ? 'ro' : ''} ${s.online ? '' : 'offline'} ${s.kind} ${s.awake ? 'awake' : 'asleep'}`} style={{ '--eye': job.css } as CSSProperties}>
     {s.world && <iframe title="World Command Center" src="../" className={s.view === 'verden' && s.land > 0 ? 'on' : ''} />}
     <canvas ref={cv} className="core" aria-hidden onPointerDown={(e) => { if (s.view === 'model') drag.current = [e.clientX, e.clientY]; }} onPointerMove={(e) => { if (drag.current) { core.turn(e.clientX - drag.current[0], e.clientY - drag.current[1]); drag.current = [e.clientX, e.clientY]; } }} onPointerUp={() => { drag.current = null; }} />
     <Stage /><Dest />{s.view === 'system' && <Labels />}{s.only && s.awake && !s.view && <div className={'pulsen ' + s.phase} aria-hidden><i /><i /><i /></div>}
     {s.boot && <button className="skip link" onClick={() => set({ boot: false })}>Spring over</button>}
     {s.awake && !tv && <button className="hit" onClick={() => world && !busy ? show(null) : void press()} disabled={s.boot} aria-label={world ? 'Tilbage til kernen' : busy ? 'Stop' : 'Tal til Jarvis'} />}
-    {s.awake && !s.view && !s.boot && !s.saver && <nav className="orbit" aria-label="Visninger">{NODES.map((n, i) => <button key={n} style={{ '--a': innerWidth > innerHeight ? `${i < 7 ? -54 + i * 18 : 126 + (i - 7) * 21.6}deg` : `${(i / NODES.length) * 360 - 75}deg`, '--i': i } as CSSProperties} tabIndex={near ? 0 : -1} onClick={() => void open(n)}><span>{n === 'verden' ? 'Verden' : VIEWS[n][0]}</span></button>)}</nav>}
+    {s.awake && !s.view && !s.boot && !s.saver && <nav className="orbit" aria-label="Visninger">{NODES.map((n, i) => <button key={n} style={{ '--i': i, '--c': TASKS[OF_VIEW[n]].css } as CSSProperties} tabIndex={near ? 0 : -1} onClick={() => void open(n)}><span>{n === 'verden' ? 'Verden' : VIEWS[n][0]}</span></button>)}</nav>}
     {!world && <Clock />}
-    <div className="talk" aria-live="polite">{s.awake && <p className="ph"><i />{!s.online ? 'Offline' : s.alerts.length ? 'Alarm' : s.boot ? 'Starter' : away ? 'Rejser' : WORD[s.phase]}{s.ai && busy ? ` · ${s.ai}` : ''}</p>}{s.heard && <p className="heard">{s.heard}</p>}{s.reply && <p className={'reply' + (s.reply.length > 240 ? ' long' : '')}><Kinetic text={s.reply} /></p>}</div>
+    <div className="talk" aria-live="polite">{s.awake && <p className="ph"><i />{!s.online ? 'Offline' : s.alerts.length ? 'Alarm' : s.boot ? 'Starter' : away ? 'Rejser' : WORD[s.phase]}{job.name && s.online && !s.alerts.length && !away ? ` · ${job.name}` : ''}{s.ai && busy ? ` · ${s.ai}` : ''}</p>}{s.heard && <p className="heard">{s.heard}</p>}{s.reply && <p className={'reply' + (s.reply.length > 240 ? ' long' : '')}><Kinetic text={s.reply} /></p>}</div>
     {s.approval && <div className="spg" role="alertdialog" aria-label={s.approval.title}><section className="glas"><h2>{s.approval.title}</h2><p>{s.approval.about}</p><small>{s.approval.note}</small><div><button onClick={() => answer(true)}>Godkend</button><button className="link" onClick={() => answer(false)}>Afvis</button></div></section></div>}
     {s.alerts.length > 0 && <div className="alarm" role="alert">{s.alerts.map((a) => <b key={a.id}>{a.text}</b>)}</div>}
     {s.awake ? <aside><button className={'mic ' + s.mic} onClick={() => void mic(s.mic === 'fra' || s.mic === 'fejl')} title={s.mic === 'fra' ? 'Tænd mikrofonen' : 'Sluk mikrofonen'} hidden={tv}><i />{MIC[s.mic]}</button>{s.mic === 'fejl' && <small>{s.micNote}</small>}

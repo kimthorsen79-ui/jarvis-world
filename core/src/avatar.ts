@@ -26,7 +26,7 @@ export class Avatar {
   group = new THREE.Group(); face = new THREE.Group(); ready = false; tris = 0;
   surface: Float32Array = new Float32Array(0); shardAt = new THREE.Vector3(); eyeAt: THREE.Vector3[] = [];
   private names: string[] = []; private w: Record<string, number> = {}; private goal: Record<string, number> = {};
-  private eyes: THREE.Mesh[] = []; private strands: { g: THREE.BufferGeometry; n: number }[] = [];
+  private lidU = { value: 1 }; private eyes: THREE.Mesh[] = []; private strands: { g: THREE.BufferGeometry; n: number }[] = [];
   private blinkT = 2; private blinkP = 1; private gaze = { x: 0, y: 0, tx: 0, ty: 0, t: 0 }; private tm = 0; private smile = 0; private jolt = 0; private nod = 0;
   u: Record<string, THREE.IUniform>;
   constructor(shared: Record<string, THREE.IUniform>) {
@@ -62,7 +62,7 @@ export class Avatar {
       this.add(new THREE.Mesh(geo, this.strand(c0, c1, big)));
     }
     // Øjnene er rigtige kugler, der drejer. Låg følger blikket.
-    for (const [x, y, z, r] of H.eyes) { const e = new THREE.Mesh(new THREE.SphereGeometry(r * 1.012, 48, 32).rotateX(Math.PI / 2), this.eye()); e.position.set(x, y, z); this.eyeAt.push(new THREE.Vector3(x, y, z + r)); this.eyes.push(e); this.face.add(e); }
+    for (const [x, y, z, r] of H.eyes) { const e = new THREE.Mesh(new THREE.SphereGeometry(r * 1.012, 48, 32).rotateX(Math.PI / 2), this.eye()); e.position.set(x, y, z); this.eyeAt.push(new THREE.Vector3(x, y, z + r)); this.eyes.push(e); this.face.add(e); const g = new THREE.Mesh(new THREE.PlaneGeometry(r * 5.2, r * 4.2), this.halo()); g.position.set(x, y, z + r * 1.6); g.renderOrder = 4; this.face.add(g); }
     this.gold(H.clasp); this.crystal(H.shard);
     // Punkter til partiklerne: jævnt fordelt over hud, skæg og hår.
     const pts: number[] = [], st = [get<Int16Array>('beard_p'), get<Int16Array>('hair_p'), get<Int16Array>('brow_p')]; const ar: number[] = []; let sum = 0;
@@ -129,19 +129,22 @@ export class Avatar {
         totalEmissiveRadiance+=vec3(1.,.6,.22)*au*goldP*1.5+mix(vec3(.05,.65,1.),vec3(1.,.62,.25),r)*smoothstep(.05,0.,gg)*(.1+2.*smoothstep(0.,.25,dis));}`); };
     m.customProgramCacheKey = () => 'str' + glow + c0; return m;
   }
+  /** Skæret omkring øjnene. Følger øjenfarven og slukker, når han blinker. */
+  private halo() { return new THREE.ShaderMaterial({ uniforms: { ...this.u, lid: this.lidU }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: 'varying vec2 v;uniform float eyeOn,err,energy,lv,dis,lid;uniform vec3 hot,eyeA;void main(){float r=dot(v,v);if(r>1.)discard;float g=exp(-r*5.)*(1.-r);gl_FragColor=vec4(mix(eyeA,hot,err)*g*eyeOn*lid*(1.-smoothstep(.2,.6,dis))*(.05+energy*.10+lv*.12),1.);}' }); }
   private eye() {
     const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: .2, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .9 });
     m.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.u); s.vertexShader = 'varying vec3 vE;varying vec3 vEw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvE=normalize(position);vEw=mat3(modelMatrix)*position;');
-      s.fragmentShader = 'varying vec3 vE,vEw;uniform float tt,lv,err,energy,pulse,dis,eyeOn,eyeT;uniform vec3 hot,eyeC;' + NOISE + s.fragmentShader
+      s.fragmentShader = 'varying vec3 vE,vEw;uniform float tt,lv,err,energy,pulse,dis,eyeOn;uniform vec3 hot,eyeA,eyeB;' + NOISE + s.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
         if(dis>.55)discard;float a=acos(clamp(vE.z,-1.,1.)),th=atan(vE.y,vE.x);float ir=smoothstep(.402,.385,a),pu=smoothstep(.132-.02*lv,.150-.02*lv,a);
         float fi=vn(vec3(cos(th)*9.,sin(th)*9.,a*6.))*.5+vn(vec3(cos(th)*26.,sin(th)*26.,a*3.))*.5;float shade=smoothstep(1.25,.35,vEw.y+abs(vEw.x)*.25);
-        vec3 scl=mix(vec3(.23,.27,.31),vec3(.10,.13,.17),smoothstep(.45,.95,a))*(.25+.75*shade);float seg=step(.5,fract(th*7.6394));vec3 iri=mix(mix(vec3(.0,.16,.42),vec3(.02,.42,.75),fi),eyeC*(.35+.4*fi),eyeT);
+        vec3 scl=mix(vec3(.23,.27,.31),vec3(.10,.13,.17),smoothstep(.45,.95,a))*(.25+.75*shade);float seg=step(.5,fract(th*7.6394));vec3 iri=mix(eyeA*.40,eyeB*.62,fi);
         diffuseColor.rgb=mix(scl,iri*.5,ir);diffuseColor.rgb*=mix(1.,.02,(1.-pu)*ir);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {float lim=smoothstep(.05,.0,abs(a-.372)),inn=smoothstep(.05,.0,abs(a-.172));float g=(.16+.55*fi*fi+lim*.45+inn*1.0+seg*.10*smoothstep(.03,.0,abs(a-.315)))*ir*pu;
-        vec3 c=mix(mix(mix(vec3(.0,.45,1.),vec3(.45,.92,1.),fi*.6+inn*.5),mix(eyeC,vec3(1.),(fi*.6+inn*.5)*.05),eyeT),hot,err);totalEmissiveRadiance+=c*g*eyeOn*(1.-.35*eyeT*(1.-err))*(.75+energy*.95+lv*.7*energy+pulse)*(.45+.55*shade);
-        float vein=pow(1.-abs(vn(vE*7.)-.5)*2.,14.)*smoothstep(.45,.8,a);totalEmissiveRadiance+=mix(vec3(0.,.35,.8),eyeC*.6,eyeT)*vein*.20*energy*eyeOn;}`); };
+        vec3 c=mix(mix(eyeA,eyeB,fi*.6+inn*.5),hot,err);totalEmissiveRadiance+=c*g*eyeOn*(.75+energy*.95+lv*.7*energy+pulse)*(.45+.55*shade);
+        float vein=pow(1.-abs(vn(vE*7.)-.5)*2.,14.)*smoothstep(.45,.8,a);totalEmissiveRadiance+=eyeA*.8*vein*.20*energy*eyeOn;}`); };
     m.customProgramCacheKey = () => 'øje'; return m;
   }
   private rigid(g: THREE.BufferGeometry, vid: number, mat: THREE.Material) { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a[i * 3] = vid; g.setAttribute('aS', new THREE.BufferAttribute(a, 3)); const m = new THREE.Mesh(g, mat); this.add(m); return m; }
@@ -172,7 +175,7 @@ export class Avatar {
     // Blikket springer lidt, hviler og følger brugeren
     const z = this.gaze; z.t -= s; if (z.t < 0) { z.t = .5 + Math.random() * (think ? 1.1 : 2.6); const a = think ? .16 : talk ? .05 : .075; z.tx = (Math.random() - .5) * a * 2 + (think ? (Math.random() < .5 ? -.2 : .16) : 0); z.ty = (Math.random() - .5) * a + (think ? .12 : 0); }
     const gx = z.tx + (think ? 0 : look.x * .42), gy = z.ty + (think ? 0 : -look.y * .24), kk = 1 - Math.exp(-s * 26); z.x += (gx - z.x) * kk; z.y += (gy - z.y) * kk;
-    this.eyes.forEach((e) => { e.rotation.y = z.x; e.rotation.x = -z.y; });
+    this.lidU.value = 1 - lid; this.eyes.forEach((e) => { e.rotation.y = z.x; e.rotation.x = -z.y; });
     g.lookDown = Math.max(0, -z.y) * 2.2; g.lookUp = Math.max(0, z.y) * 2.2; g.blinkL = lid * .84 + .20; g.blinkR = lid * .84 + .20;
     g.browInner = .05 + .04 * n(.31, 1); g.browDownL = .30 + .05 * n(.23, 2); g.browDownR = .30 + .05 * n(.21, 4); g.press = .10; g.squint = .16; g.cheekSquint = .05 + .03 * n(.2, 0);
     if (phase === 'lytter') { g.browOuterL = .22; g.browOuterR = .10; g.browInner += .16; g.wide = .26; g.browDownL = g.browDownR = .06; g.squint = .03; }

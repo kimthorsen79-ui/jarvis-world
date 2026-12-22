@@ -70,3 +70,18 @@ Intet andet i Home Assistant er ændret. Backuppen "Før JARVIS World Command Ce
 
 ## Tal uden at trykke
 Kræver appen openWakeWord. Åbn JARVIS øverst på siden, og slå **Lyt efter "Hey Jarvis"** til. Valget huskes i den enkelte browser. Mikrofonen er åben, så længe siden er åben. Lyden går kun til openWakeWord på din egen Home Assistant, indtil ordet høres. Derefter sendes kommandoen til den valgte talegenkendelse. Efter hvert svar lytter siden 7 sekunder, så du kan tale videre uden at sige navnet. Sig "nej tak" for at slutte. Kræver https.
+
+## Øjenfarver (5.1)
+
+JARVIS står ved siden af teksten, og øjnene viser, hvilken opgave han er i gang med:
+
+| Farve | Opgave |
+|---|---|
+| Isblå | Klar, lytter, system |
+| Rav | Huset: lys, varme, rum |
+| Grøn | Strøm og energi |
+| Rød | Sikkerhed og alarm |
+| Pink | Musik |
+| Hvid | Kalender, opgaver, mail, executive |
+| Turkis | Vejr, nyheder, rejser, God's Eye |
+| Lilla | Almindelige spørgsmål til AI |

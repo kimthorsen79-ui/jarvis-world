@@ -8,6 +8,7 @@ import { bands, level, visemes } from './audio';
 import { Avatar, NOISE } from './avatar';
 import { make, nodes, sphere, type Node, type Shape } from './shapes';
 import type { Phase } from './store';
+import { TASKS, type Task } from './task';
 
 /** Tilstandene kommer fra serveren og lydkortet. Kernen finder aldrig selv på en tilstand. */
 type Mood = { energy: number; think: number; spin: number; flow: number; err: number; arcs: number };
@@ -32,14 +33,12 @@ export class Core {
   private r: THREE.WebGLRenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(26, 1, 1, 400); private comp!: EffectComposer; private bloom!: UnrealBloomPass; private grade!: ShaderPass; private rt: THREE.WebGLRenderTarget | null = null;
   private root = new THREE.Group(); private form = new THREE.Group(); private gyro: THREE.Group[] = []; private holo = new THREE.Group(); private key!: THREE.DirectionalLight; private spark!: THREE.PointLight; private rimB!: THREE.DirectionalLight; private rimG!: THREE.DirectionalLight;
   private tb = new THREE.DataTexture(bands, 64, 1, THREE.RedFormat); private smooth = { open: 0, wide: 0, round: 0, shut: 0, sib: 0 };
-  private u = { tt: { value: 0 }, lv: { value: 0 }, energy: { value: 0 }, think: { value: 0 }, err: { value: 0 }, pulse: { value: 0 }, goldP: { value: 0 }, eyeOn: { value: 0 }, eyeC: { value: new THREE.Color(0, .45, 1) }, eyeT: { value: 0 }, hot: { value: new THREE.Color(1, .22, .05) }, bd: { value: this.tb }, flow: { value: 0 }, off: { value: 0 }, px: { value: 1 }, born: { value: 0 }, day: { value: 1 } };
+  private u = { tt: { value: 0 }, lv: { value: 0 }, energy: { value: 0 }, think: { value: 0 }, err: { value: 0 }, pulse: { value: 0 }, goldP: { value: 0 }, eyeOn: { value: 0 }, eyeA: { value: new THREE.Color(...TASKS.ro.a) }, eyeB: { value: new THREE.Color(...TASKS.ro.b) }, hot: { value: new THREE.Color(1, .22, .05) }, bd: { value: this.tb }, flow: { value: 0 }, off: { value: 0 }, px: { value: 1 }, born: { value: 0 }, day: { value: 1 } };
   avatar = new Avatar(this.u); private pu!: Record<string, THREE.IUniform>; private points!: THREE.Points; private dust!: THREE.Points; private arcs: { m: THREE.Mesh; life: number; u: Record<string, THREE.IUniform> }[] = []; private shards!: THREE.InstancedMesh; private bif!: THREE.Mesh;
   private tex: Partial<Record<Shape, THREE.DataTexture>> = {}; private from: Shape = 'emblem'; to: Shape = 'emblem'; private next: Shape | null = null; private p = 1; private rate = 1; private ns: Node[] = []; private turnA = 0; private turnB = 0; private spinTo: number | null = null;
   private last = 0; private raf = 0; private dt = 16; private ratio = 1; private tick = 0; private place = { x: 0, y: 0, k: 1 }; private want = { x: 0, y: 0, k: 1 }; private mouse = { x: 0, y: 0 }; private mx = 0; private my = 0; private speed = .1; private exec = 0; private rift = 0; private riftGoal = 0; private slow = 0;
-  iris: number[] | null = null; phase: Phase = 'klar'; awake = false; fps = 60; low = 60; calm = matchMedia('(prefers-reduced-motion: reduce)').matches; bolts = true; night = false; q: Profile = 'high'; auto = true; gpu = ''; onStrike: (k: number) => void = () => {}; onNodes: ((n: { name: string; ok: boolean; x: number; y: number; z: number }[]) => void) | null = null; online = true;
+  phase: Phase = 'klar'; awake = false; fps = 60; low = 60; calm = matchMedia('(prefers-reduced-motion: reduce)').matches; bolts = true; night = false; q: Profile = 'high'; auto = true; gpu = ''; onStrike: (k: number) => void = () => {}; onNodes: ((n: { name: string; ok: boolean; x: number; y: number; z: number }[]) => void) | null = null; online = true;
 
-  /** Øjnene glider til opgavens farve og tilbage til blå. */
-  private eyeTint(k: number) { const I = this.iris, { eyeC, eyeT } = this.u; if (I) { const c = eyeC.value, q = eyeT.value < .03 ? 1 : k; c.r += (I[0] - c.r) * q; c.g += (I[1] - c.g) * q; c.b += (I[2] - c.b) * q; } eyeT.value += ((I ? 1 : 0) - eyeT.value) * k; }
 
   constructor(private canvas: HTMLCanvasElement, private base = 'static/core/', private v = '') {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -155,6 +154,9 @@ export class Core {
     (a.u.A.value as THREE.Vector3).copy(face ? this.avatar.shardAt : new THREE.Vector3((Math.random() - .5) * 8, 1 + (Math.random() - .5) * 8, 8)); if (!big && Math.random() < .6) (a.u.A.value as THREE.Vector3).set(Math.cos(an + .5) * R, 1 + Math.sin(an * 2) * 3, Math.sin(an + .5) * R);
     (a.u.B.value as THREE.Vector3).set(Math.cos(an) * R * 1.1, 1 + (Math.random() - .3) * 14, Math.sin(an) * R * .8); a.u.wd.value = big ? .16 : .085; a.life = big ? .5 : .26; a.u.sd.value = Math.random() * 99; a.m.visible = true; this.spark.intensity = Math.max(this.spark.intensity, big ? 1500 : 420);
   }
+  private eyeTo = { a: new THREE.Color(...TASKS.ro.a), b: new THREE.Color(...TASKS.ro.b) };
+  /** Øjnene glider over i opgavens farve. */
+  look(t: Task) { this.eyeTo.a.setRGB(...TASKS[t].a); this.eyeTo.b.setRGB(...TASKS[t].b); }
   move(x: number, y: number, k: number) { this.want = { x, y, k }; }
   setModel(o: THREE.Object3D | null) {
     this.holo.traverse((c) => { if (c instanceof THREE.Mesh || c instanceof THREE.LineSegments) { c.geometry.dispose(); (c.material as THREE.Material).dispose(); } }); this.holo.clear(); if (!o) return;
@@ -181,7 +183,8 @@ export class Core {
     // Formskiftet: huden fordamper først, partiklerne overtager, og omvendt på vej tilbage.
     if (this.p < 1) { this.p = Math.min(1, this.p + s * this.rate * .62); if (this.p >= 1 && this.next) { const n = this.next; this.next = null; if (n !== this.to) { this.morph(n); } } }
     const F = this.to === 'ansigt', fg = this.avatar.ready ? (F ? ease((this.p - .52) / .48) : this.from === 'ansigt' ? 1 - ease(this.p / .42) : 0) : 0; this.exec += ((this.phase === 'udfører' ? 1 : 0) - this.exec) * k; this.avatar.u.dis.value = Math.max(1.12 * (1 - fg), this.exec * .30); this.avatar.group.visible = fg > .003;
-    u.eyeOn.value += ((fg > .75 && this.awake && this.online ? 1 : fg > .75 ? .22 : 0) - u.eyeOn.value) * (1 - Math.exp(-s * 5)); this.eyeTint(k);
+    u.eyeOn.value += ((fg > .75 && this.awake && this.online ? 1 : fg > .75 ? .22 : 0) - u.eyeOn.value) * (1 - Math.exp(-s * 5));
+    { const q = 1 - Math.exp(-s * 5); u.eyeA.value.lerp(this.eyeTo.a, q); u.eyeB.value.lerp(this.eyeTo.b, q); }
     const pu = this.pu; pu.p.value = this.p; pu.solid.value = ease((fg - .45) / .55); (pu.wv.value as THREE.Vector2).set(+(this.from === 'boelge'), +(this.to === 'boelge')); (pu.isF.value as THREE.Vector2).set(+(this.from === 'ansigt'), +F); (pu.ti.value as THREE.Vector2).set(TILT[this.from] ?? 0, TILT[this.to] ?? 0); const den = Math.sqrt(110000 / PROFILES[this.q].points); (pu.gn.value as THREE.Vector2).set((GAIN[this.from] ?? .8) * den, (GAIN[this.to] ?? .8) * den); this.points.visible = fg < .999 || this.p < 1; pu.dns.value = Math.sqrt(110000 / PROFILES[this.q].points) * .62 + .42; pu.wild.value = this.calm ? .25 : 1;
     const e = this.avatar.face.rotation; (pu.hR.value as THREE.Vector3).set(e.x, e.y, e.z); pu.hY.value = this.avatar.face.position.y;
     const rot = { klode: .16, hus: .14, net: .10, boelge: .06, sky: .05, emblem: 0, hammer: .0, fly: 0, kalender: 0, lyn: 0, ansigt: 0 } as Record<Shape, number>; this.turnB += s * rot[this.to] * slow; if (this.to === 'klode' && this.spinTo !== null) this.turnB += (Math.atan2(Math.sin(this.spinTo - this.turnB), Math.cos(this.spinTo - this.turnB))) * (1 - Math.exp(-s * 2.2)); pu.ra.value = this.turnA += s * rot[this.from] * slow; pu.rb.value = this.turnB + (['emblem', 'hammer', 'fly', 'kalender', 'lyn'].includes(this.to) ? Math.sin(t * .5) * .22 : 0);
