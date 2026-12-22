@@ -28,6 +28,7 @@ ACTIONS = {
     "flyselskab": "Vis fly fra ét flyselskab", "starlink": "Vis Starlink-satellitter", "gps": "Vis GPS- og navigationssatellitter",
     "vejrsatellitter": "Vis vejr- og jordobservationssatellitter", "nat": "Vis jorden eller et sted om natten",
     "nyhedssted": "Vis nyheder fra et bestemt sted", "nyheder30": "Vis de vigtigste begivenheder de seneste 30 dage",
+    "haand": "Vis, hvordan kloden styres med hænderne", "haand_fra": "Sluk kameraet til håndstyring",
     "godmorgen": "Giv et morgenoverblik", "demo": "Start demo", "stop": "Stop demo og følgning", "tv": "Åbn på TV",
 }
 
@@ -102,6 +103,8 @@ def parse(text: str) -> tuple[str, str | None] | None:
         return "nyheder30", None
     if re.match(r"^(hvor er|hvornår passerer) (iss|rumstationen)\b", t):
         return "iss", None
+    if re.search(r"\bhåndstyring|\bhåndbevægelse|\bstyr\w*\b.* med (hånden|hænderne|hænder)", t):
+        return ("haand_fra" if re.match(r"(sluk|stop|slå .*\bfra|afslut|deaktiver)\b", t) else "haand"), None
     if QUESTION.match(t):
         return None
     if airline(t) and re.search(r"fly", t) and re.match(r"(vis|følg|find)\b", t):
@@ -160,6 +163,10 @@ class Dispatcher:
         res = await self.src.aircraft_near(h["lat"], h["lon"], 100)
         air = [a for a in res["data"] if not a["ground"]]
         return h, sorted(air, key=lambda a: km(h["lat"], h["lon"], a["lat"], a["lon"]))
+
+    # Kommandoer når alle åbne skærme. Derfor kan stemmen kun slukke kameraet; det tændes med knappen på den skærm, der skal bruges.
+    async def _haand(self, _): return "Tryk på knappen HÅND ved kloden. Knib med tommel- og pegefinger og flyt hånden for at dreje. Knib med begge hænder for at zoome.", {}
+    async def _haand_fra(self, _): return "Håndstyringen er slukket.", {}
 
     async def _verden(self, _): return "Her er verden.", {}
     async def _hjem(self, _): return f"Flyver til {self.home.location()['name']}.", {}
