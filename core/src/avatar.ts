@@ -132,16 +132,16 @@ export class Avatar {
   private eye() {
     const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, metalness: 0, roughness: .2, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .9 });
     m.onBeforeCompile = (s) => { Object.assign(s.uniforms, this.u); s.vertexShader = 'varying vec3 vE;varying vec3 vEw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvE=normalize(position);vEw=mat3(modelMatrix)*position;');
-      s.fragmentShader = 'varying vec3 vE,vEw;uniform float tt,lv,err,energy,pulse,dis,eyeOn;uniform vec3 hot;' + NOISE + s.fragmentShader
+      s.fragmentShader = 'varying vec3 vE,vEw;uniform float tt,lv,err,energy,pulse,dis,eyeOn,eyeT;uniform vec3 hot,eyeC;' + NOISE + s.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
         if(dis>.55)discard;float a=acos(clamp(vE.z,-1.,1.)),th=atan(vE.y,vE.x);float ir=smoothstep(.402,.385,a),pu=smoothstep(.132-.02*lv,.150-.02*lv,a);
         float fi=vn(vec3(cos(th)*9.,sin(th)*9.,a*6.))*.5+vn(vec3(cos(th)*26.,sin(th)*26.,a*3.))*.5;float shade=smoothstep(1.25,.35,vEw.y+abs(vEw.x)*.25);
-        vec3 scl=mix(vec3(.23,.27,.31),vec3(.10,.13,.17),smoothstep(.45,.95,a))*(.25+.75*shade);float seg=step(.5,fract(th*7.6394));vec3 iri=mix(vec3(.0,.16,.42),vec3(.02,.42,.75),fi);
+        vec3 scl=mix(vec3(.23,.27,.31),vec3(.10,.13,.17),smoothstep(.45,.95,a))*(.25+.75*shade);float seg=step(.5,fract(th*7.6394));vec3 iri=mix(mix(vec3(.0,.16,.42),vec3(.02,.42,.75),fi),eyeC*(.35+.4*fi),eyeT);
         diffuseColor.rgb=mix(scl,iri*.5,ir);diffuseColor.rgb*=mix(1.,.02,(1.-pu)*ir);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {float lim=smoothstep(.05,.0,abs(a-.372)),inn=smoothstep(.05,.0,abs(a-.172));float g=(.16+.55*fi*fi+lim*.45+inn*1.0+seg*.10*smoothstep(.03,.0,abs(a-.315)))*ir*pu;
-        vec3 c=mix(mix(vec3(.0,.45,1.),vec3(.45,.92,1.),fi*.6+inn*.5),hot,err);totalEmissiveRadiance+=c*g*eyeOn*(.75+energy*.95+lv*.7*energy+pulse)*(.45+.55*shade);
-        float vein=pow(1.-abs(vn(vE*7.)-.5)*2.,14.)*smoothstep(.45,.8,a);totalEmissiveRadiance+=vec3(0.,.35,.8)*vein*.20*energy*eyeOn;}`); };
+        vec3 c=mix(mix(mix(vec3(.0,.45,1.),vec3(.45,.92,1.),fi*.6+inn*.5),mix(eyeC,vec3(1.),(fi*.6+inn*.5)*.05),eyeT),hot,err);totalEmissiveRadiance+=c*g*eyeOn*(1.-.35*eyeT*(1.-err))*(.75+energy*.95+lv*.7*energy+pulse)*(.45+.55*shade);
+        float vein=pow(1.-abs(vn(vE*7.)-.5)*2.,14.)*smoothstep(.45,.8,a);totalEmissiveRadiance+=mix(vec3(0.,.35,.8),eyeC*.6,eyeT)*vein*.20*energy*eyeOn;}`); };
     m.customProgramCacheKey = () => 'øje'; return m;
   }
   private rigid(g: THREE.BufferGeometry, vid: number, mat: THREE.Material) { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a[i * 3] = vid; g.setAttribute('aS', new THREE.BufferAttribute(a, 3)); const m = new THREE.Mesh(g, mat); this.add(m); return m; }
