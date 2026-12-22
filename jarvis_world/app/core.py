@@ -17,9 +17,13 @@ from fastapi import WebSocket
 from . import settings
 from .cache import SourceError
 from .commands import STARTED, parse, without_name
-from .data import Data, day_name, listed, now
+from .data import Data, now
+from .mail import WORD as MAIL_WORD
 
 log = logging.getLogger("jwc.core")
+MAIL = ("mail", "pakker", "regninger")
+PRIVAT = ("pc", "mobil")  # de eneste skærme, der må vise mails
+NO_MAIL = "Mails vises kun på din pc og mobil."
 FAILS = (SourceError, ConnectionError, RuntimeError, TimeoutError, KeyError, ValueError)
 KINDS = {"tv": r"fjernsyn(?:et)?|tv(?:'?et)?|frame", "ipad": r"i?pad(?:'?en)?|tablet(?:ten)?", "mobil": r"mobil(?:en)?|telefon(?:en)?|iphone(?:n)?",
          "pc": r"pc(?:'?en)?|computer(?:en)?", "alle": r"alle skærme(?:ne)?"}
@@ -78,7 +82,7 @@ def ahead_of(t: str) -> int:
 class Screen:
     def __init__(self, sock: WebSocket):
         self.sock, self.id = sock, secrets.token_hex(4)
-        self.kind, self.name, self.view = "pc", "Skærm", None
+        self.kind, self.name, self.view, self.real = "pc", "Skærm", None, None
         self.conv: dict[str, str] = {}
         self.job: asyncio.Task | None = None
         self.lock = asyncio.Lock()
@@ -148,6 +152,52 @@ class Core:
             return
         self.bg(self.cast(type="alerts", alerts=list(self.alerts.values())))
 
+    # ---------- Mail er privat ----------
+    @staticmethod
+    def private(s: Screen) -> bool:
+        """Både den valgte skærmtype og den, enheden selv melder, skal være pc eller mobil. En iPad kan altså ikke bare omdøbes."""
+        return s.kind in PRIVAT and (s.real or s.kind) in PRIVAT
+
+    def guarded(self, sid: str):
+        s = self.screens.get(sid)
+        if not s or not self.private(s):
+            raise SourceError(NO_MAIL)
+
+    async def mail_job(self, s: Screen, to: list, job: str, t: str, text: str) -> bool:
+        """Resumé, spørgsmål og svarudkast. Returnerer False, hvis spørgsmålet ikke handlede om mails."""
+        box, today = self.data.mail, f"{now():%A %d.%m.%Y}"
+        about = bool(re.search(MAIL_WORD, t)) or job != "find"
+        if not self.private(s) or not all(self.private(x) for x in to):
+            if about:
+                await s.send(type="say", text=NO_MAIL)
+            return about
+        if not box.connected():
+            if about:
+                await s.send(type="say", text=box.say())
+            return about
+        if job == "svar":
+            m = box.target(t)
+            if not m:
+                await s.send(type="say", text="Jeg kan ikke finde en mail, der passer til det. Sig, hvem den er fra.")
+                return True
+            await s.send(type="state", state="henter", ai="Claude")
+            text = await box.draft(self.write, m["uid"], text)
+            await self.cast(to, type="show", view="mail", data=box.view(tab="mail", focus=[m["uid"]], drafts={m["uid"]: text}), text="", origin="")
+            await s.send(type="say", text=f"Udkastet til {m['from'].split('@')[0]} ligger på skærmen. Du sender det selv.")
+            return True
+        await s.send(type="state", state="henter", ai="Claude")
+        if job == "sum":
+            r = await box.summary(self.write, today)
+            await self.cast(to, type="show", view="mail", data=box.view(tab="mail", top=r["top"]), text="", origin="")
+        else:
+            r = await box.answer(self.write, t, text, today)
+            if not r and not about:
+                return False
+            r = r or {"text": "Det kan jeg ikke finde i dine seneste mails.", "focus": []}
+            await self.cast(to, type="show", view="mail", data=box.view(tab="mail", focus=r["focus"]), text="", origin="")
+        await s.send(type="say", text=r["text"])
+        return True
+
     # ---------- Skærme ----------
     async def join(self, sock: WebSocket):
         s = Screen(sock)
@@ -162,6 +212,7 @@ class Core:
                 elif k == "screen":
                     if m.get("kind") in KINDS and m["kind"] != "alle":
                         s.kind = m["kind"]
+                    s.real = m["real"] if m.get("real") in KINDS else None
                     s.name, s.view = str(m.get("name") or s.kind)[:40], str(m.get("view") or "")[:20] or None
                     await self.roster()
                 elif k == "ask":
@@ -226,13 +277,18 @@ class Core:
             return await self.run_scene(s, scene)
         if await self.music_cmd(s, t) or await self.add_item(s, t, text):
             return
+        job = self.data.mail.intent(t)
+        if job and await self.mail_job(s, to, job, t, text):
+            return
         view = find_view(t)
+        if view in MAIL and not (self.private(s) and all(self.private(x) for x in to)):
+            return await s.send(type="say", text=NO_MAIL)
         if view in ("morgen", "aften"):
             return await self.briefing(to, s, view)
         if view:
             data, line = await self.view(view, t)
             await self.cast(to, type="show", view=view, data=data, text="", origin="" if to == [s] else s.name)
-            if not ASK.match(t) or not self.o["conversation_agent"]:
+            if not ASK.match(t) or view in MAIL or not self.o["conversation_agent"]:
                 return await s.send(type="say", text=line if to == [s] else f"Viser det på {KIND_NAME[kind]}. {line}")
             return await self.ai(s, text, voice)
         hit = parse(t)
@@ -273,9 +329,7 @@ class Core:
             x = await d.tasks()
             return x, d.say_tasks(x)
         if view in ("mail", "pakker", "regninger"):
-            m = d.mail()
-            say = {"mail": d.say_mail, "pakker": d.say_parcels}.get(view)
-            return {**m, "tab": view}, say(m) if say else (d.say_mail(m) if not m["connected"] else f"{len(m['bills'])} mails ligner regninger eller abonnementer.")
+            return d.mail.view(tab=view), d.mail.say(view)
         if view == "rejse":
             r = await d.travel()
             return r, d.say_travel(r)
@@ -316,7 +370,7 @@ class Core:
             out.append({"name": "Windows-pc", "ok": self.ha.states["binary_sensor.jarvis_pc"]["state"] == "on"})
         out += [{"name": "Stemme", "ok": up(self.o["tts_entity"])}, {"name": "Talegenkendelse", "ok": up(self.o["stt_entity"])},
                 {"name": "Sonos", "ok": any(self.ha.platform_of.get(e) == "sonos" and s["state"] != "unavailable" for e, s in self.ha.states.items() if e.startswith("media_player."))},
-                {"name": "Kalender", "ok": any(up(c) for c in self.o["calendars"])}, {"name": "Mail", "ok": self.data.mail()["connected"]}]
+                {"name": "Kalender", "ok": any(up(c) for c in self.o["calendars"])}, {"name": "Mail", "ok": self.data.mail.connected()}]
         have = {n["name"] for n in out}
         return out + [{"name": k, "ok": v["ok"]} for k, v in self.src.c.health.items() if k not in have and " via " not in k][:5]
 
@@ -325,7 +379,7 @@ class Core:
         return {"host": self.host(), "nodes": await self.nodes(), "ha": {"ok": self.ha.connected, "version": self.ha.config.get("version"), "entities": len(self.ha.states)},
                 "ai": [{"name": self.label(a), "ok": bool(self.data.state(a) or self.ha.states.get(a, {}).get("state") == "unknown")} for a in (agent, two) if a],
                 "mode": self.mode, "usage": self.today(), "sources": self.src.c.health,
-                "links": {"kalender": bool([c for c in self.o["calendars"] if c in self.ha.states]), "mail": self.data.mail()["connected"], "arbejdskalender": bool(self.o["work_calendars"]),
+                "links": {"kalender": bool([c for c in self.o["calendars"] if c in self.ha.states]), "mail": self.data.mail.connected(), "arbejdskalender": bool(self.o["work_calendars"]),
                           "salgstal": bool(self.o["kpi_entities"]), "vandmåler": bool(self.o["water_entity"]), "fjernvarme": bool(self.o["heat_entity"])},
                 "screens": [{"kind": x.kind, "name": x.name} for x in self.screens.values()]}
 
@@ -348,18 +402,24 @@ class Core:
         async def tomorrow():
             c = await d.calendar(7)
             return {**c, "focus": 1}, d.say_day(c, today + timedelta(days=1))
+        async def post():
+            r = await asyncio.wait_for(d.mail.summary(self.write, f"{now():%A %d.%m.%Y}"), 20)
+            return d.mail.view(tab="mail", top=r["top"]), r["text"]
         jobs = {"morgen": [("vejr", lambda: self.view("vejr")), ("kalender", lambda: self.view("kalender")), ("opgaver", lambda: self.view("opgaver")),
-                           ("mail", lambda: self.view("mail")), ("energi", lambda: self.view("energi")), ("nyheder", news)],
+                           ("mail", post), ("energi", lambda: self.view("energi")), ("nyheder", news)],
                 "aften": [("nyheder", news), ("kalender", tomorrow), ("vejr", lambda: self.view("vejr", "i morgen")), ("hus", lambda: self.view("hus"))]}[kind]
-        if not d.mail()["connected"]:
+        if not d.mail.connected() or not any(self.private(x) for x in to):
             jobs = [j for j in jobs if j[0] != "mail"]
         steps = [p for p in await asyncio.gather(*(part(v, m) for v, m in jobs)) if p]
         n = now()
         who = f", {self.o['user_name']}" if self.o["user_name"] else ""
         hello = f"God{kind if kind == 'aften' else 'morgen'}{who}. Klokken er {n:%H.%M}."
-        await self.cast([x for x in to if x is not s], type="briefing", steps=[{**p, "text": p["text"]} for p in steps], hello=hello, silent=True)
+        fit = lambda x: [p for p in steps if p["view"] not in MAIL or self.private(x)]
+        for x in to:
+            if x is not s:
+                await self.cast([x], type="briefing", steps=fit(x), hello=hello, silent=True)
         if s in to:
-            await s.send(type="briefing", steps=steps, hello=hello, silent=False)
+            await s.send(type="briefing", steps=fit(s), hello=hello, silent=False)
         else:
             await s.send(type="say", text="Briefingen kører på den anden skærm.")
 
@@ -372,6 +432,8 @@ class Core:
             return "musik"
         if LIST_ADD.match(t):
             return "opgaver"
+        if self.data.mail.connected() and self.data.mail.intent(t):
+            return "mail"
         view = find_view(t)
         if view:
             return view

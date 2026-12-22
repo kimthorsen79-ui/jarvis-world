@@ -31,6 +31,7 @@ class HomeAssistant:
         self.on_command: Callable | None = None
         self.on_state: Callable | None = None
         self.on_mail: Callable | None = None
+        self.on_ready: Callable | None = None
         self.http = httpx.AsyncClient(timeout=60)
 
     async def run(self):
@@ -64,6 +65,8 @@ class HomeAssistant:
             try:
                 await self._prime()
                 self.connected = True
+                if self.on_ready:
+                    self.on_ready()
                 log.info("Forbundet til Home Assistant (%d entities)", len(self.states))
                 await reader
             finally:

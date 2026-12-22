@@ -20,7 +20,7 @@ from .gev import GodsEye
 from .cache import Cache, SourceError
 from .commands import ACTIONS, STARTED, Dispatcher, parse, without_name
 from .ha import HomeAssistant
-from .core import FAILS, Core
+from .core import MAIL, FAILS, Core
 from .data import read_document
 from .home import Home
 from .mqtt import Mqtt
@@ -57,7 +57,7 @@ async def broadcast(msg: dict):
 dispatch = Dispatcher(src, home, ha, opts, broadcast, lambda: len(clients) + len(core.screens))
 core = Core(ha, home, src, opts, dispatch, lambda: speakers())
 core.probes = {"God's Eye": gev.check, "Hey Jarvis": wake.model}
-ha.on_state, ha.on_mail = core.on_state, core.data.on_mail
+ha.on_state, ha.on_mail, ha.on_ready = core.on_state, core.data.mail.on_event, core.data.mail.ready
 mqtt = Mqtt(dispatch)
 
 
@@ -375,9 +375,11 @@ async def core_ws(sock: WebSocket):
 
 
 @app.get("/jarvis/api/view/{name}")
-async def core_view(name: str, q: str = Query("", max_length=80)):
+async def core_view(name: str, q: str = Query("", max_length=80), s: str = Query("", max_length=20)):
     if name not in ("kalender", "vejr", "energi", "hus", "sikkerhed", "musik", "opgaver", "mail", "pakker", "regninger", "rejse", "executive", "nyheder", "system", "model"):
         raise HTTPException(404)
+    if name in MAIL:
+        core.guarded(s)
     try:
         data, text = await core.view(name, q)
     except FAILS as err:
@@ -440,21 +442,29 @@ async def tts_stream(token: str):
     return StreamingResponse(r.aiter_bytes(), media_type=r.headers.get("content-type", "audio/mpeg"), headers={"Content-Encoding": "identity"}, background=BackgroundTask(r.aclose))
 
 
+@app.get("/jarvis/api/mail/{uid}")
+async def mail_text(uid: str, s: str = Query("", max_length=20)):
+    """Én mail som ren tekst, kun til pc og mobil."""
+    core.guarded(s)
+    m = core.data.mail.box.get(uid)
+    if not m:
+        raise HTTPException(404)
+    return {"text": m["text"]}
+
+
 class Draft(BaseModel):
     kind: str
     text: str = Field("", max_length=8000)
-    uid: str | None = Field(None, max_length=40)
+    uid: str = Field("", max_length=80)
+    s: str = Field("", max_length=20)
 
 
 @app.post("/jarvis/api/draft")
 async def draft(d: Draft):
     """Laver kun en kladde på skærmen. Appen kan ikke sende mail."""
     if d.kind == "svar":
-        m = next((m for m in core.data.mails if m["uid"] == d.uid), None)
-        if not m:
-            raise SourceError("Mailen er ikke længere i hukommelsen")
-        text = await core.write("Skriv et kort, venligt og professionelt udkast til svar på mailen, skrevet som modtageren. Skriv kun selve svaret. Hvis noget skal afgøres af modtageren, så skriv det i [kantede parenteser].",
-                                f"Fra: {m['from']}\nEmne: {m['subject']}\n\n{m['text']}\n\nØnske til svaret: {d.text or 'ingen'}")
+        core.guarded(d.s)
+        text = await core.data.mail.draft(core.write, d.uid, d.text)
     elif d.kind == "status" and d.text.strip():
         text = await core.write("Skriv et udkast til en kort statusmail ud fra stikordene. Første linje er emnet. Tal og navne skal være præcis som i stikordene.", d.text)
     else:

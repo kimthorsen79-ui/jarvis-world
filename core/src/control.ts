@@ -1,5 +1,5 @@
 import * as audio from './audio';
-import { get, save, set, type Kind, type Phase, type State } from './store';
+import { get, guess, save, set, type Kind, type Phase, type State } from './store';
 import * as sfx from './sfx';
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 let globe = false, trip = 0, destT = 0;
@@ -12,7 +12,10 @@ export const send = async (p: string, b: BodyInit) => (await body(await fetch(ap
 let ws: WebSocket | null = null, turn = 0, spoken = false, rounds = 0, back = 0, wait = 1000, talking: Promise<void> | null = null, more = false, fails = 0;
 const tell = (m: object) => ws?.readyState === 1 && (ws.send(JSON.stringify(m)), true);
 const phase = (p: Phase) => set({ phase: p });
-export const report = () => tell({ type: 'screen', kind: get().kind, name: { pc: 'Pc', ipad: 'iPad', mobil: 'Mobil', tv: 'Fjernsyn' }[get().kind], view: get().view });
+/** Serverens nummer på denne skærm. Mails udleveres kun til en skærm, serveren kender som pc eller mobil. */
+let sid = '';
+export const mine = () => sid;
+export const report = () => tell({ type: 'screen', kind: get().kind, real: guess(), name: { pc: 'Pc', ipad: 'iPad', mobil: 'Mobil', tv: 'Fjernsyn' }[get().kind], view: get().view });
 
 export function connect() {
   ws = new WebSocket(audio.wsUrl('core'));
@@ -42,14 +45,14 @@ export async function open(view: string) {
   audio.hush(); turn++; set({ reply: '', heard: '', ai: '' });
   if (view === 'verden') return show('verden');
   set({ phase: 'modtager', task: view });
-  try { const r = await (await body(await fetch(api('view/' + view)))).json(); show(view, r.data); phase('klar'); }
+  try { const r = await (await body(await fetch(api('view/' + view + '?s=' + sid)))).json(); show(view, r.data); phase('klar'); }
   catch (e) { fault((e as Error).message); }
 }
 function fault(text: string) { const n = ++fails; set({ phase: 'fejl', reply: text }); setTimeout(() => { if (n === fails && get().phase === 'fejl') phase('klar'); }, 5000); }
 
 async function on(m: any) {
   switch (m.type) {
-    case 'hello': set({ alerts: m.alerts, mode: m.mode, usage: m.usage, user: m.user ?? '' }); break;
+    case 'hello': sid = m.id; set({ alerts: m.alerts, mode: m.mode, usage: m.usage, user: m.user ?? '' }); break;
     case 'globe': globe = true; break;
     case 'dest': set({ dest: m.dest }); hooks.spin(m.dest.lon, m.dest.lat); clearTimeout(destT); destT = window.setTimeout(() => set({ dest: null }), 45000); break;
     case 'screens': set({ screens: m.screens }); break;

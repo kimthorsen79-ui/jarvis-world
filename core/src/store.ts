@@ -12,7 +12,7 @@ export type State = {
 };
 const keep = (k: string, d: string) => { try { return localStorage.getItem('jarvis.' + k) ?? d; } catch { return d; } };
 export const save = (k: string, v: string) => { try { localStorage.setItem('jarvis.' + k, v); } catch { /* privat vindue */ } };
-const guess = (): Kind => { const u = navigator.userAgent; if (/tizen|smart-?tv|web0s|googletv|android tv/i.test(u)) return 'tv'; if (/ipad/i.test(u) || (/mac/i.test(u) && navigator.maxTouchPoints > 1)) return 'ipad'; return /iphone|android.*mobile/i.test(u) ? 'mobil' : /android/i.test(u) ? 'ipad' : 'pc'; };
+export const guess = (): Kind => { const u = navigator.userAgent; if (/tizen|smart-?tv|web0s|googletv|android tv/i.test(u)) return 'tv'; if (/ipad/i.test(u) || (/mac/i.test(u) && navigator.maxTouchPoints > 1)) return 'ipad'; return /iphone|android.*mobile/i.test(u) ? 'mobil' : /android/i.test(u) ? 'ipad' : 'pc'; };
 const asked = new URLSearchParams(location.search).get('skaerm');
 const kind = ((asked && ['pc', 'ipad', 'mobil', 'tv'].includes(asked) ? asked : keep('kind', guess())) as Kind);
 let s: State = { awake: kind === 'tv', online: false, phase: 'klar', view: null, data: null, from: '', heard: '', reply: '', ai: '', mode: 'auto', mic: 'fra', micNote: '', voice: keep('voice', '1') === '1', kind,

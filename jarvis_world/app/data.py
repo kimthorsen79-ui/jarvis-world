@@ -2,12 +2,13 @@
 import asyncio
 import re
 import time
-from collections import deque
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from . import home as home_mod
+from . import settings
 from .cache import SourceError
+from .mail import Mail
 
 TZ = ZoneInfo("Europe/Copenhagen")
 DAYS = ["mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag"]
@@ -15,8 +16,6 @@ MONTHS = ["januar", "februar", "marts", "april", "maj", "juni", "juli", "august"
 SKY = {"clear-night": "klart", "cloudy": "overskyet", "fog": "tåget", "hail": "hagl", "lightning": "torden", "lightning-rainy": "torden og regn",
        "partlycloudy": "let skyet", "pouring": "kraftig regn", "rainy": "regn", "snowy": "sne", "snowy-rainy": "slud", "sunny": "sol",
        "windy": "blæsende", "windy-variant": "blæsende og skyet", "exceptional": "usædvanligt vejr"}
-CARRIERS = re.compile(r"\b(postnord|gls|dao|bring|dhl|ups|fedex|instabox|budbee|din pakke|your parcel|your package|forsendelse|track ?(&|and|og) ?trace)\b", re.I)
-BILLS = re.compile(r"\b(faktura|regning|betalingsservice|kvittering|abonnement|invoice|forfald\w*|rykker|girokort)\b", re.I)
 BAD = {"unavailable", "unknown", None, ""}
 
 
@@ -52,7 +51,7 @@ def listed(parts: list[str]) -> str:
 class Data:
     def __init__(self, ha, home, src, opts):
         self.ha, self.home, self.src, self.o = ha, home, src, opts
-        self.mails: deque = deque(maxlen=40)  # kun i hukommelsen; skrives aldrig til disk
+        self.mail = Mail(ha, settings.DATA_DIR / "mail.json")
 
     def state(self, eid: str) -> dict | None:
         s = self.ha.states.get(eid)
@@ -238,31 +237,6 @@ class Data:
         due = [i["text"] for li in t["lists"] for i in li["items"] if i["due"] and i["due"][:10] <= now().date().isoformat()]
         text = listed([f"{len(li['items'])} på {li['name']}" for li in t["lists"] if li["items"]])
         return (f"Åbne opgaver: {text}." if text else "Opgavelisterne er tomme.") + (f" Forfalder nu: {listed(due[:3])}." if due else "")
-
-    # ---------- Mail, pakker og regninger ----------
-    def on_mail(self, d: dict):
-        head = d.get("headers") or {}
-        self.mails = deque([m for m in self.mails if m["uid"] != str(d.get("uid"))], maxlen=40)
-        self.mails.appendleft({"uid": str(d.get("uid")), "from": str(d.get("sender") or "")[:160], "subject": str(d.get("subject") or "(uden emne)")[:240],
-                               "at": str(d.get("date") or "") or now().isoformat(), "important": any("high" in str(v).lower() or str(v).startswith("1") for k, v in head.items() if k.lower() in ("importance", "x-priority")),
-                               "text": str(d.get("text") or "")[:4000]})
-
-    def mail(self) -> dict:
-        on = any(p == "imap" for p in self.ha.platform_of.values())
-        pub = [{k: v for k, v in m.items() if k != "text"} for m in self.mails]
-        return {"connected": on, "mails": pub, "parcels": [m for m in pub if CARRIERS.search(m["from"] + " " + m["subject"])],
-                "bills": [m for m in pub if BILLS.search(m["subject"])]}
-
-    def say_mail(self, m: dict) -> str:
-        if not m["connected"]:
-            return "Mail er ikke forbundet endnu, så jeg kan ikke se mails eller pakker."
-        n = len(m["mails"])
-        return f"{n} mails er kommet ind, siden jeg startede. " + (f"Den nyeste er {m['mails'][0]['subject']}." if n else "") if n else "Der er ikke kommet nye mails, siden jeg startede."
-
-    def say_parcels(self, m: dict) -> str:
-        if not m["connected"]:
-            return self.say_mail(m)
-        return f"{len(m['parcels'])} mails handler om pakker. Den nyeste er {m['parcels'][0]['subject']}." if m["parcels"] else "Der er ingen nye mails om pakker."
 
     # ---------- Rejse ----------
     async def travel(self) -> dict:

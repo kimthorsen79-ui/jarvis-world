@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { open, post, send, show } from './control';
+import { api, ask, mine, open, post, send, show } from './control';
 import { get } from './store';
 const N = (v: number | null | undefined, d = 0) => (v == null ? '–' : v.toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const T = (s: string | number) => new Date(s).toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
@@ -87,11 +87,26 @@ function Opgaver({ d }: { d: any }) {
   const tick = async (l: string, u: string) => { setDone((x) => [...x, u]); try { await post('tap', { kind: 'done', entity: l, value: u }); } catch (e) { setDone((x) => x.filter((y) => y !== u)); setErr((e as Error).message); } };
   return <div className="opg">{d.lists.map((l: any) => <section key={l.id}><h3>{l.name}<small>{l.items.length - l.items.filter((i: any) => done.includes(i.uid)).length} åbne</small></h3>{l.items.map((i: any, k: number) => <label key={i.uid} style={css({ '--i': k })} className={done.includes(i.uid) ? 'x' : ''}><input type="checkbox" disabled={done.includes(i.uid)} checked={done.includes(i.uid)} onChange={() => void tick(l.id, i.uid)} /><span>{i.text}{i.due && <small> {new Date(i.due).toLocaleDateString('da-DK')}</small>}</span></label>)}{!l.items.length && <p>Intet at gøre her.</p>}</section>)}{err && <p className="note">{err}</p>}</div>;
 }
+const WHEN = (s: string | null) => { const d = s ? new Date(s) : null; return !d || isNaN(+d) ? '' : d.toDateString() === new Date().toDateString() ? T(+d) : d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }); };
+/** Én mail: læs den, eller få et udkast, der kan rettes, kopieres og åbnes i mailprogrammet. */
+function Brev({ m, why, first, i }: { m: any; why?: string; first?: string; i: number }) {
+  const [txt, setTxt] = useState<string | null>(null), [out, setOut] = useState<string | null>(first ?? null), [note, setNote] = useState('');
+  useEffect(() => { if (first) setOut(first); }, [first]);
+  const run = async (say: string, f: () => Promise<void>) => { setNote(say); try { await f(); setNote(''); } catch (e) { setNote((e as Error).message); } };
+  const read = () => txt !== null ? setTxt(null) : void run('Henter …', async () => { const r = await fetch(api(`mail/${encodeURIComponent(m.uid)}?s=${mine()}`)); if (!r.ok) throw new Error('Mailen kunne ikke hentes'); setTxt((await r.json()).text || '(ingen tekst)'); });
+  const draft = () => void run('Skriver …', async () => setOut((await post('draft', { kind: 'svar', uid: m.uid, s: mine() })).text));
+  const copy = () => void run('', async () => { await navigator.clipboard.writeText(out!); }).then(() => setNote('Kopieret'));
+  return <article style={css({ '--i': i })} className={why || m.important ? 'vigtig' : ''}><b>{m.subject}</b><small>{[m.from, WHEN(m.at)].filter(Boolean).join(' · ')}</small>{why && <p className="why">{why}</p>}{txt !== null && <pre>{txt}</pre>}
+    {out !== null && <textarea value={out} rows={6} onChange={(e) => setOut(e.target.value)} aria-label="Udkast til svar" />}
+    <nav><button className="link" onClick={read}>{txt === null ? 'Læs' : 'Luk'}</button>{out === null ? <button className="link" onClick={draft}>Skriv udkast til svar</button> : <><button className="link" onClick={copy}>Kopiér</button><a className="link" target="_blank" rel="noreferrer" href={`mailto:${encodeURIComponent(m.from)}?subject=${encodeURIComponent((/^(re|sv):/i.test(m.subject) ? '' : 'Re: ') + m.subject)}&body=${encodeURIComponent(out)}`}>Åbn som mail</a></>}{note && <small role="status">{note}</small>}</nav></article>;
+}
 function Mail({ d }: { d: any }) {
-  const [txt, setTxt] = useState<Record<string, string>>({}), key = d.tab === 'pakker' ? 'parcels' : d.tab === 'regninger' ? 'bills' : 'mails', list = d[key];
-  if (!d.connected) return <Off what={d.tab === 'pakker' ? 'Pakkesporing' : d.tab === 'regninger' ? 'Regninger' : 'Mail'} how="Tilføj integrationen IMAP under Enheder og tjenester i Home Assistant med en app-adgangskode til din mail. Så vises nye mails, pakker og regninger her. JARVIS kan læse, men aldrig sende." />;
-  const draft = async (u: string) => { setTxt((x) => ({ ...x, [u]: 'Skriver …' })); try { const r = await post('draft', { kind: 'svar', uid: u }); setTxt((x) => ({ ...x, [u]: r.text })); } catch (e) { setTxt((x) => ({ ...x, [u]: (e as Error).message })); } };
-  return <div className="mail">{list.map((m: any, i: number) => <article key={m.uid} style={css({ '--i': i })} className={m.important ? 'vigtig' : ''}><b>{m.subject}</b><small>{m.from}{m.important && ' · vigtig'}</small>{txt[m.uid] ? <pre>{txt[m.uid]}</pre> : <button className="link" onClick={() => void draft(m.uid)}>Skriv udkast til svar</button>}</article>)}{!list.length && <p className="note">Intet nyt, siden JARVIS startede.</p>}<footer>Et udkast sendes til Claude for at blive skrevet. JARVIS kan ikke sende mail.</footer></div>;
+  const key = d.tab === 'pakker' ? 'parcels' : d.tab === 'regninger' ? 'bills' : 'mails', why = new Map<string, string>((d.top ?? []).map((x: any) => [x.uid, x.why])), up = [...why.keys(), ...(d.focus ?? [])];
+  if (!d.connected) return <Off what={d.tab === 'pakker' ? 'Pakkesporing' : d.tab === 'regninger' ? 'Regninger' : 'Mail'} how="Tilføj integrationen IMAP under Enheder og tjenester i Home Assistant med en app-adgangskode til din mail. Så vises mails, pakker og regninger her. JARVIS kan læse, men aldrig sende." />;
+  const list = [...d[key]].sort((a: any, b: any) => (up.indexOf(a.uid) + 1 || 99) - (up.indexOf(b.uid) + 1 || 99));
+  return <div className="mail">{key === 'mails' && !d.top && !!list.length && <button className="sum" onClick={() => ask('Opsummer mine mails')}>Opsummer det vigtigste</button>}
+    {list.map((m: any, i: number) => <Brev key={m.uid} m={m} i={Math.min(i, 12)} why={why.get(m.uid)} first={d.drafts?.[m.uid]} />)}{!list.length && <p className="note">Der er ingen mails at vise endnu.</p>}
+    <footer>Vises kun på pc og mobil. Teksten sendes til Claude, når du beder om et resumé, stiller et spørgsmål eller vil have et udkast, og til morgenbriefingen. JARVIS kan ikke sende mail.</footer></div>;
 }
 function Rejse({ d }: { d: any }) {
   if (!d.connected) return <Off what="Rejseplanen" how="Vælg et rejse-dashboard under appens indstillinger." />;
