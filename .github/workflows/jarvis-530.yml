@@ -1,0 +1,116 @@
+name: Jarvis 5.3.0
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/jarvis-530.yml]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          cat > /tmp/ops.json <<'OPS'
+          {
+          "core/src/control.ts":[
+          [5721,5721,"m.say || "]
+          ],
+          "core/src/style.css":[
+          [10571,10571,".own{background:var(--au);box-shadow:0 0 14px #ffc46b80}.ev.own time{color:var(--au)!important}.line em:not(.own){color:var(--cy)}.line em.own{color:var(--au)}.key{display:flex;align-items:center;gap:.5em;color:var(--dim);font-size:.85em;margin:.6em 0 0}.key i{width:1.4em;height:4px;border-radius:4px;background:var(--cy)}.key i.own{background:var(--au)}.key i+i,.key i:nth-of-type(2){margin-left:1em}.ev"],
+          [19629,19629,"!important"],
+          [19645,19645,"!important"]
+          ],
+          "core/src/views.tsx":[
+          [1864,1891,"day.toDateString() === new Date().toDateString() ? 'I dag' : day.toDateString() === new Date(Date.now() + 864e5).toDateString()"],
+          [2002,2009,"day.toDateString() === new Date().toDateString()"],
+          [2106,2106,"} className={e.own ? 'own' : ''"],
+          [2460,2460," + (e.own ? ' own' : '')"],
+          [2747,2747,"}{d.events.some((e: any) => e.own) && <p className=\"key\"><i className=\"own\" />Din egen<i />Fælles</p>"]
+          ],
+          "jarvis_world/DOCS.md":[
+          [6273,6274,"\n\n## Kalender (5.3.0)\n\n- `own_calendar`: din egen kalender. Den vises kun på pc og mobil, og det er her, nye aftaler havner. `shared_calendar`: en fælles kalender, Jarvis også må skrive i. Den kan stå tom.\n- Sig fx \"Sæt tandlæge på torsdag klokken 14\". Jarvis læser aftalen op, advarer om overlap og opretter den først, når du siger ja. Uden klokkeslæt gælder den hele dagen, og uden sluttid varer den en time.\n- Han kan ikke flytte eller slette aftaler. Reglerne for dato og tid står i `app/agenda.py` og bruger ingen AI.\n"]
+          ],
+          "jarvis_world/app/agenda.py":[
+          [0,0,"\"\"\"Forstår en ny aftale sagt på dansk: \"Sæt tandlæge på torsdag klokken 14\". Rene regler, ingen AI. Aftalen læses altid op og skal godkendes.\"\"\"\nimport re\nfrom datetime import date, datetime, timedelta\n\nDAYS = [\"mandag\", \"tirsdag\", \"onsdag\", \"torsdag\", \"fredag\", \"lørdag\", \"søndag\"]\nMONTHS = [\"januar\", \"februar\", \"marts\", \"april\", \"maj\", \"juni\", \"juli\", \"august\", \"september\", \"oktober\", \"november\", \"december\"]\nWORDS = {w: i for i, w in enumerate(\"et to tre fire fem seks syv otte ni ti elleve tolv\".split(), 1)} | {\"en\": 1, \"én\": 1, \"ét\": 1}\nNUM = r\"(?:\\d{1,2}|\" + \"|\".join(sorted(WORDS, key=len, reverse=True)) + \")\"\nVERB = r\"^(?:kan du |vil du |vær sød at )?(?:sæt|skriv|opret|tilføj|læg|book|put|indsæt|planlæg|lav)\\b\"\nCAL = r\"(?:min |mit |vores |familiens |den |din )?(?P<shared>fælles|familie)?\\s?kalender(?:en)?\"\nSTART = re.compile(VERB, re.I)\nABOUT = re.compile(r\"kalender|\\baftale\\b|\\bmøde\\b\", re.I)\n# Ord, der viser, at sætningen handler om huset, lister, mails eller musik og ikke om en aftale.\nOTHER = re.compile(r\"\\b(lys\\w*|lampe\\w*|varme\\w*|temperatur\\w*|gardin\\w*|støvsug\\w*|vaskemaskine\\w*|tørretumbler\\w*|opvaskemaskine\\w*|lad(er|ing|ningen)|alarm\\w*|vækkeur\\w*|timeren|(en|et|min) timer|nedtælling|påmind\\w*|musik\\w*|sang\\w*|radio\\w*|volumen|lyden|\\w*list\\w*|mails?|mailen|scene\\w*|automation\\w*)\\b\", re.I)\nCHANGE = re.compile(r\"^(?:kan du )?(?:flyt|slet|fjern|aflys|ret|ændr?e?)\\b.*(?:\\baftale|\\bmøde|kalender)\", re.I)\nMONTH = \"|\".join(MONTHS)\nWHEN = [\n    (\"rel\", r\"\\b(?:i )?(?P<rel>overmorgen)\\b|\\bi (?P<rel2>dag|morgen|aften)\\b(?! kl\\w* \\w+ om)\"),\n    (\"date\", rf\"\\b(?:på )?(?:(?:{'|'.join(DAYS)})\\s+)?(?:den |d\\.? ?)?(?P<d>\\d{{1,2}})\\.?\\s*(?P<m>{MONTH})(?:\\s+(?P<y>20\\d\\d))?\\b\"),\n    (\"slash\", rf\"\\b(?:på )?(?:(?:{'|'.join(DAYS)})\\s+)?(?:den |d\\.? ?)?(?P<d>\\d{{1,2}})/(?P<m>\\d{{1,2}})(?:[/-](?P<y>20\\d\\d))?\\b\"),\n    (\"dom\", rf\"\\b(?:på )?(?:(?:{'|'.join(DAYS)})\\s+)?(?:den|d\\.) ?(?P<d>\\d{{1,2}})\\b\\.?(?!\\s*(?:kl|:|\\.\\d))\"),\n    (\"in\", rf\"\\bom (?P<n>{NUM}) (?P<u>dage?|uger?)\\b\"),\n    (\"day\", rf\"\\b(?:på |nu på )?(?P<next>næste )?(?:på )?(?P<day>{'|'.join(DAYS)})(?P<week> i næste uge)?\\b\"),\n]\nHM = rf\"(?:(?P<half@>halv )|(?P<q@>kvart (?:over|i) ))?(?P<h@>{NUM})(?:[.:](?P<mi@>[0-5]\\d))?\"\nPART = r\"(?:\\s*om (?P<part>morgenen|formiddagen|eftermiddagen|aftenen|natten))?\"\nTIME = [\n    rf\"\\b(?:fra )?(?:klokken|kl\\.?)\\s*{HM.replace('@', '1')}(?:\\s*(?:til|-|–)\\s*(?:klokken |kl\\.? )?{HM.replace('@', '2')})?\\b{PART}\",\n    rf\"\\bfra {HM.replace('@', '1')}\\s*(?:til|-|–)\\s*{HM.replace('@', '2')}\\b{PART}\",\n    rf\"\\b(?P<h1>\\d{{1,2}})[.:](?P<mi1>[0-5]\\d)(?:\\s*(?:til|-|–)\\s*(?P<h2>\\d{{1,2}})(?:[.:](?P<mi2>[0-5]\\d))?)?\\b{PART}\",\n]\nLONG = rf\"\\b(?:i|på|varer?)?\\s*(?:(?P<halfh>en halv time)|(?P<oneh>halvanden time)|(?P<n>{NUM}|\\d{{2,3}}) (?P<u>timer?|minutter|min)(?P<plus> og en halv)?)\\b\"\n\n\ndef number(x: str) -> int:\n    return int(x) if x.isdigit() else WORDS[x]\n\n\ndef on(y: int, m: int, d: int) -> date | None:\n    try:\n        return date(y, m, d)\n    except ValueError:\n        return None\n\n\ndef find_date(low: str, today: date) -> tuple[date | None, tuple[int, int] | None]:\n    \"\"\"Datoen og hvor i teksten den står. En dato uden årstal er altid den næste, der kommer.\"\"\"\n    for kind, rx in WHEN:\n        m = re.search(rx, low)\n        if not m:\n            continue\n        g, got = m.groupdict(), None\n        if kind == \"rel\":\n            got = today + timedelta(days=2 if g[\"rel\"] else {\"dag\": 0, \"aften\": 0, \"morgen\": 1}[g[\"rel2\"]])\n        elif kind in (\"date\", \"slash\"):\n            mo = MONTHS.index(g[\"m\"]) + 1 if kind == \"date\" else int(g[\"m\"])\n            got = on(int(g[\"y\"] or today.year), mo, int(g[\"d\"]))\n            if not g[\"y\"] and (got is None or got < today):\n                got = next((x for k in range(1, 5) if (x := on(today.year + k, mo, int(g[\"d\"])))), None)\n        elif kind == \"dom\":\n            for k in range(13):\n                y, mo = today.year + (today.month - 1 + k) // 12, (today.month - 1 + k) % 12 + 1\n                got = on(y, mo, int(g[\"d\"]))\n                if got and got >= today:\n                    break\n                got = None\n        elif kind == \"in\":\n            got = today + timedelta(days=number(g[\"n\"]) * (7 if g[\"u\"].startswith(\"uge\") else 1))\n        else:\n            k = DAYS.index(g[\"day\"])\n            got = today + timedelta(days=(7 - today.weekday() + k) if g[\"next\"] or g[\"week\"] else ((k - today.weekday() - 1) % 7 + 1))\n        if got:\n            return got, m.span()\n    return None, None\n\n\ndef minutes(g: dict, n: int, part: str | None) -> int | None:\n    h, mi = number(g[f\"h{n}\"]), int(g.get(f\"mi{n}\") or 0)\n    if h > 24 or (h == 24 and mi):\n        return None\n    if g.get(f\"half{n}\"):\n        h, mi = h - 1, 30\n    elif g.get(f\"q{n}\"):\n        h, mi = (h, 15) if \"over\" in g[f\"q{n}\"] else (h - 1, 45)\n    if h < 12 and (part in (\"eftermiddagen\", \"aftenen\") or (part is None and 1 <= h < 7)):\n        h += 12  # \"klokken to\" er om eftermiddagen, medmindre andet bliver sagt\n    return h * 60 + mi\n\n\ndef wants(text: str, today: date) -> bool:\n    if not START.search(text):\n        return False\n    if ABOUT.search(text):\n        return True\n    return not OTHER.search(text) and find_date(text.lower(), today)[0] is not None\n\n\ndef parse(text: str, today: date) -> dict:\n    \"\"\"{\"title\", \"day\", \"start\", \"end\", \"shared\"}. start og end er minutter efter midnat, eller None for hele dagen.\"\"\"\n    text = re.sub(r\"[!?,;]+\", \" \", text).strip().rstrip(\".\")\n    low = text.lower()\n    keep = [True] * len(text)\n\n    def drop(a: int, b: int):\n        keep[a:b] = [False] * (b - a)\n    rest = lambda: \"\".join(c if k else \" \" for c, k in zip(low, keep))\n    m = START.search(low)\n    if m:\n        drop(*m.span())\n    m = re.search(r\"\\b(?:i|på|til|ind i)\\s+\" + CAL, low)\n    shared = bool(m and (m[\"shared\"] or re.search(r\"vores|familiens\", m[0])))\n    if m:\n        drop(*m.span())\n    start = end = part = None\n    for rx in TIME:\n        m = re.search(rx, rest())\n        if m:\n            g, part = m.groupdict(), m[\"part\"]\n            start = minutes(g, 1, part)\n            if start is not None and g.get(\"h2\"):\n                end = minutes(g, 2, part or (\"formiddagen\" if start < 720 else None))\n                while end is not None and end <= start:\n                    end += 720\n            drop(*m.span())\n            break\n    day, span = find_date(rest(), today)\n    if span:\n        if \"aften\" in low[slice(*span)] and start is not None and start < 720:\n            start, end = start + 720, end and end + 720\n        drop(*span)\n    m = re.search(LONG, rest()) if start is not None else None\n    if m:\n        size = 30 if m[\"halfh\"] else 90 if m[\"oneh\"] else number(m[\"n\"]) * (60 if m[\"u\"].startswith(\"time\") else 1) + (30 if m[\"plus\"] else 0)\n        end = end or start + size\n        drop(*m.span())\n    m = re.search(r\"\\b(?:hele dagen|heldags)\\b\", rest())\n    if m:\n        start = end = None\n        drop(*m.span())\n    title = \" \".join(\"\".join(c if k else \" \" for c, k in zip(text, keep)).split())\n    old = None\n    while title != old:\n        old = title\n        title = re.sub(r\"^(?:ind|at|jeg skal|vi skal|til|på|om|der hedder|som hedder|en ny|et nyt|en|et|ny|nyt|:|-)\\s+\", \"\", title, flags=re.I)\n        title = re.sub(r\"^(?:aftale|begivenhed)\\s+(?:om|der hedder|som hedder|:)\\s*\", \"\", title, flags=re.I)\n        title = re.sub(r\"(?:^|\\s+)(?:på|til|i|den|d|kl|klokken|om|fra|og|ind|-)$\", \"\", title, flags=re.I).strip(\" .:-\")\n    if re.fullmatch(r\"(?:aftale|begivenhed)\", title, re.I):\n        title = \"\"\n    return {\"title\": title[:1].upper() + title[1:120], \"day\": day, \"start\": start, \"end\": end if end is not None or start is None else start + 60, \"shared\": shared}\n\n\ndef span(p: dict, tz) -> tuple[datetime, datetime]:\n    base = datetime(p[\"day\"].year, p[\"day\"].month, p[\"day\"].day, tzinfo=tz)\n    at = lambda m: (base.replace(tzinfo=None) + timedelta(minutes=m)).replace(tzinfo=tz)\n    return (base, at(1440)) if p[\"start\"] is None else (at(p[\"start\"]), at(p[\"end\"]))\n\n\ndef say_when(p: dict) -> str:\n    d = p[\"day\"]\n    line = f\"{DAYS[d.weekday()]} den {d.day}. {MONTHS[d.month - 1]}\"\n    hm = lambda m: f\"{m // 60 % 24}\" + (f\".{m % 60:02d}\" if m % 60 else \"\")\n    return line + (\" hele dagen\" if p[\"start\"] is None else f\" klokken {hm(p['start'])} til {hm(p['end'])}\")\n"]
+          ],
+          "jarvis_world/app/core.py":[
+          [407,407,"datetime, "],
+          [487,487," agenda,"],
+          [597,601,"TZ, Data, clock, listed"],
+          [782,782,"\nNO_OWN = \"Din egen kalender bruger jeg kun på din pc og mobil.\""],
+          [15068,15068,"if await self.event_cmd(s, t, text):\n            return\n        "],
+          [15474,15474,"own = self.private(s) and all(self.private(x) for x in to)\n            "],
+          [15510,15511,", own)\n            if view == \"kalender\" and ASK.match(t) and self.o[\"ai_task_entity\"]:\n                line = await self.look_up(text, own) or line"],
+          [15671,15671," or (view == \"kalender\" and self.o[\"ai_task_entity\"])"],
+          [16481,16481,", own: bool = False"],
+          [16569,16573,"today = now().date()\n            day = agenda.find_date(t, today)[0] or today\n            if re.search(rf\"\\b{agenda.DAYS[today.weekday()]}\\b\", t) and not re.search(r\"næste|\\d\", t):\n                day = today\n            n = (day - today).days\n            c"],
+          [16594,16607,", own=own, start=day if n > 6 else None"],
+          [16643,16643,"0 if n > 6 else "],
+          [16660,16692,"day"],
+          [21897,21897,"\n        own = self.private(s) and all(self.private(x) for x in to)"],
+          [22373,22373,", own=own"],
+          [22747,22747,", own=own"],
+          [24241,24241,"\"\n        if agenda.wants(t, now().date()):\n            return \"kalender"],
+          [25825,25825,", say: str = \"\""],
+          [26123,26123,", say=say"],
+          [26538,26538,"if p[\"kind\"] == \"event\":\n            return await self.create_event(s, p)\n        "],
+          [26827,26827,")\n\n    # ---------- Kalender ----------\n    async def look_up(self, question: str, own: bool) -> str:\n        \"\"\"Svar på et spørgsmål ud fra de næste 60 dage. Tom tekst betyder, at dagens linje må række.\"\"\"\n        try:\n            c = await self.data.calendar(60, own=own)\n            if not c[\"events\"]:\n                return \"\"\n            row = lambda e: f\"{agenda.DAYS[(a := datetime.fromisoformat(e['start'])).weekday()]} {a:%d.%m.%Y} \" + (\"hele dagen\" if e[\"all_day\"] else f\"{a:%H.%M}-{datetime.fromisoformat(e['end']):%H.%M}\") + f\": {e['title']}\"\n            return (await self.write(f\"I dag er det {agenda.DAYS[now().weekday()]} {now():%d.%m.%Y kl. %H.%M}. Svar på spørgsmålet ud fra kalenderen med højst 2 korte sætninger, der kan læses højt. \"\n                                     f\"Står det ikke i kalenderen, så sig det. Spørgsmål: {question!r}.\", \"\\n\".join(row(e) for e in c[\"events\"][:150])))[:500]\n        except FAILS as err:\n            log.info(\"Kalendersvar: %s\", err)\n            return \"\"\n\n    async def event_cmd(self, s: Screen, t: str, text: str) -> bool:\n        \"\"\"Læser en ny aftale op og beder om et ja. Intet bliver skrevet, før den er godkendt.\"\"\"\n        own, shared, today = self.o[\"own_calendar\"], self.o[\"shared_calendar\"], now().date()\n        if own and agenda.CHANGE.match(t):\n            await s.send(type=\"say\", text=\"Jeg kan kun oprette nye aftaler. Dem, der allerede står der, flytter eller sletter du selv i Google Kalender.\")\n            return True\n        if not agenda.wants(text, today):\n            return False\n        p = agenda.parse(text, today)\n        if not (own or shared):\n            await s.send(type=\"say\", text=\"Der er ikke valgt en kalender, jeg må skrive i.\")\n            return True\n        note = \"\"\n        where = shared if p[\"shared\"] else own\n        if p[\"shared\"] and not shared:\n            where, note = own, \"Fælleskalenderen kan jeg kun læse, så den kommer i din egen.\"\n        if where == own and not self.private(s):\n            await s.send(type=\"say\", text=NO_OWN)\n            return True\n        if self.ha.states.get(where, {}).get(\"state\") in (None, \"unavailable\"):\n            await s.send(type=\"say\", text=\"Kalenderen svarer ikke lige nu, så jeg har ikke oprettet noget.\")\n            return True\n        if not p[\"title\"] or not p[\"day\"]:\n            await s.send(type=\"say\", text=\"Hvad skal aftalen hedde? Sig det hele igen, for eksempel: sæt tandlæge på torsdag klokken 14.\" if not p[\"title\"]\n                         else f\"Hvilken dag skal {p['title']} stå? Sig det hele igen med dag og klokkeslæt.\")\n            return True\n        a, b = agenda.span(p, TZ)\n        if b <= now():\n            await s.send(type=\"say\", text=\"Det tidspunkt er allerede gået. Sig aftalen igen med en ny dag eller tid.\")\n            return True\n        clash = \"\"\n        if p[\"start\"] is not None:\n            try:\n                c = await self.data.calendar(2, own=self.private(s), start=p[\"day\"])\n                hit = [e for e in c[\"events\"] if not e[\"all_day\"] and datetime.fromisoformat(e[\"start\"]) < b and datetime.fromisoformat(e[\"end\"]) > a]\n                if hit:\n                    clash = \"Der står allerede \" + listed([f\"{e['title']} klokken {clock(e['start'])}\" for e in hit[:3]]) + \".\"\n            except FAILS as err:\n                log.info(\"Overlap: %s\", err)\n                clash = \"Jeg kunne ikke se, om du har andet på det tidspunkt.\"\n        name = \"fælleskalenderen\" if where != own else \"din kalender\"\n        title, about = f\"Skal jeg sætte {p['title']} i {name} {agenda.say_when(p)}?\", f\"{note} {clash}\".strip()\n        await self.propose(s, {\"kind\": \"event\", \"entity\": where, \"event\": p, \"name\": name}, title, about, \"Intet bliver oprettet, før du siger ja.\", f\"{about} {title}\".strip())\n        return True\n\n    async def create_event(self, s: Screen, p: dict):\n        e = p[\"event\"]\n        a, b = agenda.span(e, TZ)\n        when = {\"start_date\": a.date().isoformat(), \"end_date\": b.date().isoformat()} if e[\"start\"] is None else {\"start_date_time\": a.isoformat(), \"end_date_time\": b.isoformat()}\n        await s.send(type=\"state\", state=\"udfører\", task=\"kalender\")\n        try:\n            await self.ha.service(\"calendar\", \"create_event\", {\"summary\": e[\"title\"], **when}, {\"entity_id\": p[\"entity\"]})\n        except TimeoutError:\n            return await s.send(type=\"error\", text=\"Google svarede ikke i tide. Se i kalenderen, om aftalen kom med, før du prøver igen.\")\n        except FAILS as err:\n            return await s.send(type=\"error\", text=f\"Aftalen blev ikke oprettet: {err}\")\n        try:\n            data, _ = await self.view(\"kalender\", f\"den {e['day'].day}/{e['day'].month}/{e['day'].year}\", self.private(s))\n            await s.send(type=\"show\", view=\"kalender\", data=data, text=\"\")\n        except FAILS as err:\n            log.info(\"Visning efter ny aftale: %s\", err)\n        await s.send(type=\"say\", text=f\"{e['title']} står nu i {p['name']} {agenda.say_when(e)}.\", done=True"]
+          ],
+          "jarvis_world/app/data.py":[
+          [2336,2346,", own: bool = False, start: date | None = None) -> dict:\n        \"\"\"own er brugerens egen kalender. Den må kun hentes til en privat skærm.\"\"\"\n        mine = self.o[\"own_calendar\"]"],
+          [2445,2446," and (work or c != mine)]\n        if own and mine in self.ha.states:\n            ids.append(mine)"],
+          [2551,2606,"datetime.combine(start or now().date(), datetime.min.time(), TZ"],
+          [2853,2858,", seen = [], set()"],
+          [2881,2881,"sorted("],
+          [2903,2903,"), key=lambda x: x[0] == mine"],
+          [3229,3229,"key = (a, b, e[\"summary\"].strip().casefold())\n                if key in seen:  # samme aftale står i begge kalendere\n                    continue\n                seen.add(key)\n                "],
+          [3355,3367,"\n                            \"calendar\": \"Din egen kalender\" if cal == mine else"],
+          [3382,3382,", \"own\": cal == mine"]
+          ],
+          "jarvis_world/app/main.py":[
+          [15497,15497,"me = core.screens.get(s)\n        "],
+          [15533,15533,", own=bool(me and core.private(me))"]
+          ],
+          "jarvis_world/app/settings.py":[
+          [963,963,"own_calendar\": \"\",\n    \"shared_calendar\": \"\",\n    \""]
+          ],
+          "jarvis_world/config.yaml":[
+          [33,34,"3"],
+          [1412,1412,"own_calendar: str?\n  shared_calendar: str?\n  "]
+          ]
+          }
+          OPS
+          python3 - <<'PY'
+          import json, os
+          for f, ops in json.load(open('/tmp/ops.json', encoding='utf8')).items():
+              t = open(f, encoding='utf8', newline='').read() if os.path.exists(f) else ''
+              for s, e, n in reversed(ops): t = t[:s] + n + t[e:]
+              open(f, 'w', encoding='utf8', newline='').write(t)
+          PY
+          (cd core && npm ci && npm run build)
+          python3 - <<'PY'
+          import hashlib
+          want = {
+              'core/src/control.ts': '52e0b93aa2ca051e',
+              'core/src/style.css': 'cfc680b98a9d6a2b',
+              'core/src/views.tsx': 'e65c569a368152cd',
+              'jarvis_world/DOCS.md': '2368ab261c723990',
+              'jarvis_world/app/agenda.py': 'a098dbc9de62897d',
+              'jarvis_world/app/core.py': 'd2919573180b7c7f',
+              'jarvis_world/app/data.py': 'a22b14bf58a83fe0',
+              'jarvis_world/app/main.py': '47803ed3a9361411',
+              'jarvis_world/app/settings.py': '1a8260860e209971',
+              'jarvis_world/config.yaml': 'e3b16eadd868b19b',
+              'jarvis_world/static/core/core.css': 'ca33fcea7e480d38',
+              'jarvis_world/static/core/core.js': 'e6999e47d2366b24',
+          }
+          bad = [f for f, h in want.items() if hashlib.sha256(open(f, 'rb').read()).hexdigest()[:16] != h]
+          assert not bad, bad
+          PY
+          git add core/src jarvis_world
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Jarvis 5.3.0: egen kalender og nye aftaler med stemmen"
+          git push
