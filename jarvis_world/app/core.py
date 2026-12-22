@@ -61,6 +61,9 @@ def find_view(t: str) -> str | None:
     return next((v for v, rx in VIEWS if re.search(rx, t)), None)
 
 
+HOME = re.compile(r"\b(lys(et|ene)?|lampe\w*|tænd\w*|sluk\w*|varme\w*|temperatur\w*|dør(en|ene)?|vindue\w*|gardin\w*|støvsug\w*|robot\w*|vaskemaskine\w*|tørretumbler\w*|opvask\w*|stikkontakt\w*|alarm\w*|kamera\w*|lad(er|ing|ningen)?|hjemme|huset)\b")
+
+
 def ahead_of(t: str) -> int:
     if "overmorgen" in t:
         return 2
@@ -204,7 +207,7 @@ class Core:
             return await self.answer(s, waiting, False)
         if QUIET.match(t):
             return await s.send(type="idle", bye=True)
-        await s.send(type="state", state="analyse")
+        await s.send(type="state", state="analyse", task=self.task(t))
         to, kind = [s], None
         m = TARGET.search(t)
         if m and re.match(r"^(vis|åbn|send|flyt|giv)\b", t):
@@ -361,6 +364,20 @@ class Core:
             await s.send(type="say", text="Briefingen kører på den anden skærm.")
 
     # ---------- Butler ----------
+    def task(self, t: str) -> str:
+        """Hvad opgaven handler om. Styrer kun farven på øjnene; tom betyder almindelig samtale."""
+        if self.scene(t):
+            return "hus"
+        if any(re.match(rx, t) for _, rx in MUSIC):
+            return "musik"
+        if LIST_ADD.match(t):
+            return "opgaver"
+        view = find_view(t)
+        if view:
+            return view
+        hit = parse(t)
+        return "verden" if hit and hit[0] != "tv" else "hus" if HOME.search(t) else ""
+
     def scene(self, t: str) -> str | None:
         t = re.sub(r"^(gør huset klar til|aktiver|start|kør)( en| et| scenen)? ", "", t)
         for e in self.o["scenes"]:
