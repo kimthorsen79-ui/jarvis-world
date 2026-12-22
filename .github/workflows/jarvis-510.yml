@@ -1,0 +1,129 @@
+name: Jarvis 5.1.0
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/jarvis-510.yml]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          cat > /tmp/ops.json <<'OPS'
+          {
+          "core/src/avatar.ts":[
+          [2351,2351,"private lidU = { value: 1 }; "],
+          [6663,6663,"); const g = new THREE.Mesh(new THREE.PlaneGeometry(r * 5.2, r * 4.2), this.halo()); g.position.set(x, y, z + r * 1.6); g.renderOrder = 4; this.face.add(g"],
+          [15433,15433,"/** Skæret omkring øjnene. Følger øjenfarven og slukker, når han blinker. */\n  private halo() { return new THREE.ShaderMaterial({ uniforms: { ...this.u, lid: this.lidU }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',\n    fragmentShader: 'varying vec2 v;uniform float eyeOn,err,energy,lv,dis,lid;uniform vec3 hot,eyeA;void main(){float r=dot(v,v);if(r>1.)discard;float g=exp(-r*5.)*(1.-r);gl_FragColor=vec4(mix(eyeA,hot,err)*g*eyeOn*lid*(1.-smoothstep(.2,.6,dis))*(.05+energy*.10+lv*.12),1.);}' }); }\n  "],
+          [15956,15961,""],
+          [15979,15983,"eyeA,eyeB"],
+          [16539,16603,"eyeA*.40,eyeB*.62,fi"],
+          [16973,17066,"eyeA,eyeB,fi*.6+inn*.5"],
+          [17109,17132,""],
+          [17282,17315,"eyeA*.8"],
+          [21649,21649,"this.lidU.value = 1 - lid; "]
+          ],
+          "core/src/director.ts":[
+          [143,143,"';\nimport { task } from './task"],
+          [472,964,""],
+          [2586,2586,"// Han står altid ved siden af teksten: til højre på forsiden, over den når et panel er åbent eller skærmen er på højkant.\n  const up = innerWidth < innerHeight;\n  "],
+          [2707,2707,"up && ("],
+          [2738,2738,")"],
+          [2752,2789,"s.saver ? .06 : .36, s.saver ? .8 : .56); else if (s.view === 'verden' || s.saver) core.move(0, .02, .84); else if (!s.view) core.move(.42, .02, .86);\n  "],
+          [2841,2842,"72"],
+          [2857,2871,".30, .34); "],
+          [2944,2947,"ultra ? .03 : .27"],
+          [2983,2991,"56 : .47);\n  core.look(task(s)"],
+          [3396,3496,""]
+          ],
+          "core/src/main.tsx":[
+          [644,644,"';\nimport { OF_VIEW, TASKS, task } from './task"],
+          [8899,8899,"job = TASKS[task(s)], "],
+          [9429,9429,"} style={{ '--eye': job.css } as CSSProperties"],
+          [10517,10649,"i': i, '--c': TASKS[OF_VIEW[n]].css"],
+          [11008,11008,"}{job.name && s.online && !s.alerts.length && !away ? ` · ${job.name}` : ''"]
+          ],
+          "core/src/scene.ts":[
+          [607,607,"';\nimport { TASKS, type Task } from './task"],
+          [3896,3900,"eyeA"],
+          [3927,3957,"...TASKS.ro.a) }, eyeB: { value: new THREE.Color(...TASKS.ro.b)"],
+          [5032,5062,""],
+          [5416,5746,"\n\n\n  "],
+          [25995,25995,"private eyeTo = { a: new THREE.Color(...TASKS.ro.a), b: new THREE.Color(...TASKS.ro.b) };\n  /** Øjnene glider over i opgavens farve. */\n  look(t: Task) { this.eyeTo.a.setRGB(...TASKS[t].a); this.eyeTo.b.setRGB(...TASKS[t].b); }\n  "],
+          [30546,30563,"\n    { const q = 1 - Math.exp(-s * 5); u.eyeA.value.lerp(this.eyeTo.a, q); u.eyeB.value.lerp(this.eyeTo.b, q); }"]
+          ],
+          "core/src/style.css":[
+          [1347,1349,"71"],
+          [1456,1456,"rejser .hit{left:50%}."],
+          [1470,1492,"21%;top:36%;width:22vh}.v-system .hit{left:28%"],
+          [1597,1607,"14%;top:35"],
+          [2850,2857,""],
+          [2881,3054,"5vw;bottom:1.5em;width:min(47vw,50em);display:flex;flex-wrap:wrap;gap:0 .3em;margin-left:-.7em;pointer-events:none}.orbit button{opacity:0;transform:translateY(.7em)"],
+          [3075,3075,"padding:.3em .7em;min-height:40px;"],
+          [3095,3097,"4s"],
+          [3112,3131,"22ms),transform .7s"],
+          [3155,3212,"22ms);display:flex;align-items:center;gap:.55em}.orbit button::before{content:'';width:.45em;height:.45em;border-radius:50%;background:var(--c);box-shadow:0 0 .7em var(--c)"],
+          [3271,3273,"9"],
+          [3304,3395,"none"],
+          [3445,3466,""],
+          [3578,3580,"c"],
+          [3601,3603,"c"],
+          [3902,3919,"5em;height:.5em"],
+          [3961,4014,"eye);box-shadow:0 0 .8em var(--eye);transition:background .4s,box-shadow .4s"],
+          [4072,4072,";display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;flex:none"],
+          [4198,4198,"/* Teksten har sin egen plads: ved siden af ansigtet på forsiden, under det når et panel er åbent */\n.awake .talk{display:flex;flex-direction:column;overflow:auto;scrollbar-width:none;transition:none}\n.solo .talk{left:5vw;top:7em;bottom:9.5em;width:min(44vw,31em);transform:none;text-align:left;justify-content:safe center;align-items:flex-start;gap:.3em;pointer-events:auto}.rejser .talk{width:23vw}\n"],
+          [4214,4239,"21%;top:63%;bottom:1.2em;width:min(34vw,32em);justify-content:flex-start;align-items:center;pointer-events:auto}.has.v-system .talk{left:28%}.has.v-model .talk{left:14%;top:56%;width:22vw}.has.v-verden .talk{top:auto;display:block;overflow:visible;pointer-events:none}\n"],
+          [18416,18488,""],
+          [19317,19337,""],
+          [21415,21417,"71"],
+          [22526,22560,""],
+          [23044,23044,"}\n/* Smalle skærme, højkant og ultrabred */\n@media (max-aspect-ratio:1/1),(max-width:899px){.has:not(.v-verden) .talk,.has.v-system .talk,.has.v-model .talk{left:50%;top:auto;width:92vw;max-height:26vh;transform:translateX(-50%)}.has.v-system .hit,.has.v-model .hit{left:50%;top:14%}}\n@media (max-aspect-ratio:1/1){.hit{left:50%;top:32%}.pulsen{left:50%;top:32%}.solo .talk,.rejser .talk{left:50%;transform:translateX(-50%);width:90vw;top:60%;bottom:13em;justify-content:flex-start;align-items:center;text-align:center}.near.solo .talk{bottom:15em}.orbit{left:1em;right:1em;width:auto;justify-content:center;margin:0}}\n@media (max-height:500px){.solo .talk{top:5.6em;bottom:2em}.near.solo:not(.rejser) .talk{bottom:11em}.orbit{bottom:.4em}.orbit button{min-height:34px;padding:.1em .6em}}\n@media (min-aspect-ratio:24/10) and (min-width:900px){.has:not(.v-verden) .talk{left:15%;top:7em;bottom:2.4em;width:24vw;justify-content:safe center}.has .hit{top:47%}"]
+          ],
+          "core/src/task.ts":[
+          [0,0,"import type { State } from './store';\n/** Øjnenes farve følger den opgave, han faktisk er i gang med: det, der er sagt, serverens egen vurdering eller den visning, der er åben. */\nexport type Task = 'ro' | 'hus' | 'energi' | 'sikkerhed' | 'musik' | 'sekretær' | 'verden' | 'viden';\ntype RGB = [number, number, number];\n/** a: dyb farve i iris, b: den lyse kerne, css: samme farve på skærmen. */\nexport const TASKS: Record<Task, { name: string; a: RGB; b: RGB; css: string }> = {\n  ro: { name: '', a: [0, .45, 1], b: [.45, .92, 1], css: '#00c8ff' },\n  hus: { name: 'Huset', a: [1, .30, .0], b: [1, .62, .10], css: '#ffab2e' },\n  energi: { name: 'Energi', a: [0, .85, .10], b: [.30, 1, .28], css: '#3fe66b' },\n  sikkerhed: { name: 'Sikkerhed', a: [1, .0, .02], b: [1, .10, .08], css: '#ff4545' },\n  musik: { name: 'Musik', a: [1, .02, .42], b: [1, .22, .68], css: '#ff5cb8' },\n  sekretær: { name: 'Sekretær', a: [.62, .70, .82], b: [1, 1, 1], css: '#ffffff' },\n  verden: { name: 'Verden', a: [0, .80, .52], b: [.20, 1, .80], css: '#2ff0cc' },\n  viden: { name: 'Viden', a: [.34, .06, 1], b: [.60, .30, 1], css: '#a67bff' },\n};\nexport const OF_VIEW: Record<string, Task> = { hus: 'hus', energi: 'energi', sikkerhed: 'sikkerhed', musik: 'musik', kalender: 'sekretær', opgaver: 'sekretær', mail: 'sekretær', executive: 'sekretær', pakker: 'sekretær', regninger: 'sekretær', vejr: 'verden', verden: 'verden', rejse: 'verden', nyheder: 'verden', system: 'ro', model: 'viden' };\nconst WORDS: [Task, RegExp][] = [\n  ['sikkerhed', /sikkerhed|alarm|\\blås|kamera|dørklokke|indbrud|\\brøg|mjølner/],\n  ['energi', /strøm|energi|elpris|watt|forbrug|\\bel\\b/],\n  ['verden', /vejr|\\bregn(?! ud)(er|en)?\\b|\\bsne|blæs|solskin|udenfor|nyhed|verden|rejse|\\bfly|satellit|klode|god'?s eye|bifrost|heimdall|dubai/],\n  ['hus', /\\blys(et|ene)?\\b|lampe|varme|temperatur|grader|\\bhus(et|ets)?\\b|vindue|støvsug|vaskemaskine|termostat|hygge|asgard/],\n  ['musik', /musik|\\bsang|\\bspil\\b|sonos|spotify|radio|højttaler|\\bpause\\b|lydstyrke|\\bskru\\b|valhalla/],\n  ['sekretær', /kalender|aftale|møde|mail|opgave|indkøb|huskeliste|påmind|mind mig|executive|briefing|godmorgen|godaften|\\bodin\\b/],\n  ['hus', /\\b(tænd|sluk)\\b/],\n];\nexport function task(s: State): Task {\n  if (s.alerts.length) return 'sikkerhed'; const busy = s.phase !== 'klar' && s.phase !== 'fejl', view = s.view ? OF_VIEW[s.view] ?? 'ro' : null;\n  if (s.phase === 'lytter' || !s.awake) return 'ro'; if (view && !busy) return view; const known = OF_VIEW[s.task]; if (!s.heard) return known ?? view ?? 'ro';\n  const t = s.heard.toLowerCase(); return WORDS.find(([, rx]) => rx.test(t))?.[0] ?? known ?? 'viden';\n}\n"]
+          ],
+          "jarvis_world/DOCS.md":[
+          [5598,5599,"\n\n## Øjenfarver (5.1)\n\nJARVIS står ved siden af teksten, og øjnene viser, hvilken opgave han er i gang med:\n\n| Farve | Opgave |\n|---|---|\n| Isblå | Klar, lytter, system |\n| Rav | Huset: lys, varme, rum |\n| Grøn | Strøm og energi |\n| Rød | Sikkerhed og alarm |\n| Pink | Musik |\n| Hvid | Kalender, opgaver, mail, executive |\n| Turkis | Vejr, nyheder, rejser, God's Eye |\n| Lilla | Almindelige spørgsmål til AI |\n"]
+          ],
+          "jarvis_world/app/__init__.py":[
+          [13,16,"1.0"]
+          ],
+          "jarvis_world/config.yaml":[
+          [33,36,"1.0"]
+          ]
+          }
+          OPS
+          python3 - <<'PY'
+          import json, os
+          for f, ops in json.load(open('/tmp/ops.json', encoding='utf8')).items():
+              t = open(f, encoding='utf8', newline='').read() if os.path.exists(f) else ''
+              for s, e, n in reversed(ops): t = t[:s] + n + t[e:]
+              open(f, 'w', encoding='utf8', newline='').write(t)
+          PY
+          (cd core && npm ci && npm run build)
+          python3 - <<'PY'
+          import hashlib
+          want = {
+              'core/src/avatar.ts': 'a6eff77c2b37dd95',
+              'core/src/director.ts': 'e9a6ee348d997d55',
+              'core/src/main.tsx': '8d8d3986d99d1235',
+              'core/src/scene.ts': '4fefe1075062d177',
+              'core/src/style.css': '7620c9228179005c',
+              'core/src/task.ts': 'e2a2c4ebb6757a1d',
+              'jarvis_world/DOCS.md': '79e526416e134f90',
+              'jarvis_world/app/__init__.py': '9fae7f00c57dc569',
+              'jarvis_world/config.yaml': '6da22f75273eb92e',
+              'jarvis_world/static/core/core.css': '386d67c8ce437676',
+              'jarvis_world/static/core/core.js': '7f81fcaf82bc1f9d',
+          }
+          bad = [f for f, h in want.items() if hashlib.sha256(open(f, 'rb').read()).hexdigest()[:16] != h]
+          assert not bad, bad
+          PY
+          git add core/src jarvis_world
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Jarvis 5.1.0: ved siden af teksten, øjenfarve efter opgave"
+          git push
