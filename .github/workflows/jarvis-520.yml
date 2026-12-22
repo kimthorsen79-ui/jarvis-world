@@ -1,0 +1,134 @@
+name: Jarvis 5.2.0
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/jarvis-520.yml]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          cat > /tmp/ops.json <<'OPS'
+          {
+          "core/src/control.ts":[
+          [46,46,", guess"],
+          [1193,1193,"/** Serverens nummer på denne skærm. Mails udleveres kun til en skærm, serveren kender som pc eller mobil. */\nlet sid = '';\nexport const mine = () => sid;\n"],
+          [1260,1260,", real: guess()"],
+          [3571,3571," + '?s=' + sid"],
+          [3910,3910," sid = m.id;"]
+          ],
+          "core/src/store.ts":[
+          [1456,1456,"export "]
+          ],
+          "core/src/style.css":[
+          [23750,23750,".mail nav{display:flex;flex-wrap:wrap;gap:0 1.4em;align-items:center}.mail nav a{padding:.45em .2em}.mail .why{color:var(--au);margin:.2em 0}.mail pre{max-height:16em;overflow:auto;border-left:1px solid var(--low);padding-left:1em}.mail textarea{width:100%;background:#03131b;border:1px solid var(--low);border-radius:4px;padding:.6em;margin:.5em 0 0;resize:vertical}.mail .sum{border:1px solid var(--au);color:var(--au);border-radius:3em;padding:.35em 1.3em;margin-bottom:.6em}\n"]
+          ],
+          "core/src/views.tsx":[
+          [97,97," api, ask, mine,"],
+          [15391,15391,"const WHEN = (s: string | null) => { const d = s ? new Date(s) : null; return !d || isNaN(+d) ? '' : d.toDateString() === new Date().toDateString() ? T(+d) : d.toLocaleDateString('da-DK', { day: 'numeric', month: 'short' }); };\n/** Én mail: læs den, eller få et udkast, der kan rettes, kopieres og åbnes i mailprogrammet. */\nfunction Brev({ m, why, first, i }: { m: any; why?: string; first?: string; i: number }) {\n  const [txt, setTxt] = useState<string | null>(null), [out, setOut] = useState<string | null>(first ?? null), [note, setNote] = useState('');\n  useEffect(() => { if (first) setOut(first); }, [first]);\n  const run = async (say: string, f: () => Promise<void>) => { setNote(say); try { await f(); setNote(''); } catch (e) { setNote((e as Error).message); } };\n  const read = () => txt !== null ? setTxt(null) : void run('Henter …', async () => { const r = await fetch(api(`mail/${encodeURIComponent(m.uid)}?s=${mine()}`)); if (!r.ok) throw new Error('Mailen kunne ikke hentes'); setTxt((await r.json()).text || '(ingen tekst)'); });\n  const draft = () => void run('Skriver …', async () => setOut((await post('draft', { kind: 'svar', uid: m.uid, s: mine() })).text));\n  const copy = () => void run('', async () => { await navigator.clipboard.writeText(out!); }).then(() => setNote('Kopieret'));\n  return <article style={css({ '--i': i })} className={why || m.important ? 'vigtig' : ''}><b>{m.subject}</b><small>{[m.from, WHEN(m.at)].filter(Boolean).join(' · ')}</small>{why && <p className=\"why\">{why}</p>}{txt !== null && <pre>{txt}</pre>}\n    {out !== null && <textarea value={out} rows={6} onChange={(e) => setOut(e.target.value)} aria-label=\"Udkast til svar\" />}\n    <nav><button className=\"link\" onClick={read}>{txt === null ? 'Læs' : 'Luk'}</button>{out === null ? <button className=\"link\" onClick={draft}>Skriv udkast til svar</button> : <><button className=\"link\" onClick={copy}>Kopiér</button><a className=\"link\" target=\"_blank\" rel=\"noreferrer\" href={`mailto:${encodeURIComponent(m.from)}?subject=${encodeURIComponent((/^(re|sv):/i.test(m.subject) ? '' : 'Re: ') + m.subject)}&body=${encodeURIComponent(out)}`}>Åbn som mail</a></>}{note && <small role=\"status\">{note}</small>}</nav></article>;\n}\n"],
+          [15433,15487,""],
+          [15570,15582,"why = new Map<string, string>((d.top ?? []).map((x: any) => [x.uid, x.why])), up = [...why.keys(), ...(d.focus ?? [])"],
+          [15828,15832,""],
+          [15912,16162,"list = [...d[key]].sort((a: any, b: any) => (up.indexOf(a.uid) + 1 || 99) - (up.indexOf(b.uid) + 1 || 99))"],
+          [16195,16195,"{key === 'mails' && !d.top && !!list.length && <button className=\"sum\" onClick={() => ask('Opsummer mine mails')}>Opsummer det vigtigste</button>}\n    "],
+          [16229,16523,"Brev key={m.uid} m={m} i={Math.min(i, 12)} why={why.get(m.uid)} first={d.drafts?.[m.uid]} /"],
+          [16563,16618,"Der er ingen mails at vise endnu.</p>}\n    <footer>Vises kun på pc og mobil. Teksten"],
+          [16636,16657,", når du beder om et resumé, stiller et spørgsmål eller vil have et udkast, og til morgenbriefingen"]
+          ],
+          "jarvis_world/DOCS.md":[
+          [2857,2866,"De seneste ca. 25 mails hentes og"],
+          [2891,2891,"; på disken gemmes alene nummeret på den nyeste. Mails vises kun på skærme af typen pc og mobil. Mailtekst sendes til AI-opgaven ved resumé, spørgsmål, udkast og morgenbriefing. JARVIS kan ikke sende, flytte eller slette mails (`app/mail.py`)"]
+          ],
+          "jarvis_world/app/__init__.py":[
+          [13,14,"2"]
+          ],
+          "jarvis_world/app/core.py":[
+          [603,624,"now\nfrom .mail import WORD as MAIL_WORD"],
+          [661,661,"\nMAIL = (\"mail\", \"pakker\", \"regninger\")\nPRIVAT = (\"pc\", \"mobil\")  # de eneste skærme, der må vise mails\nNO_MAIL = \"Mails vises kun på din pc og mobil.\""],
+          [5417,5417,", self.real"],
+          [5433,5433,", None"],
+          [8646,8646,"Mail er privat ----------\n    @staticmethod\n    def private(s: Screen) -> bool:\n        \"\"\"Både den valgte skærmtype og den, enheden selv melder, skal være pc eller mobil. En iPad kan altså ikke bare omdøbes.\"\"\"\n        return s.kind in PRIVAT and (s.real or s.kind) in PRIVAT\n\n    def guarded(self, sid: str):\n        s = self.screens.get(sid)\n        if not s or not self.private(s):\n            raise SourceError(NO_MAIL)\n\n    async def mail_job(self, s: Screen, to: list, job: str, t: str, text: str) -> bool:\n        \"\"\"Resumé, spørgsmål og svarudkast. Returnerer False, hvis spørgsmålet ikke handlede om mails.\"\"\"\n        box, today = self.data.mail, f\"{now():%A %d.%m.%Y}\"\n        about = bool(re.search(MAIL_WORD, t)) or job != \"find\"\n        if not self.private(s) or not all(self.private(x) for x in to):\n            if about:\n                await s.send(type=\"say\", text=NO_MAIL)\n            return about\n        if not box.connected():\n            if about:\n                await s.send(type=\"say\", text=box.say())\n            return about\n        if job == \"svar\":\n            m = box.target(t)\n            if not m:\n                await s.send(type=\"say\", text=\"Jeg kan ikke finde en mail, der passer til det. Sig, hvem den er fra.\")\n                return True\n            await s.send(type=\"state\", state=\"henter\", ai=\"Claude\")\n            text = await box.draft(self.write, m[\"uid\"], text)\n            await self.cast(to, type=\"show\", view=\"mail\", data=box.view(tab=\"mail\", focus=[m[\"uid\"]], drafts={m[\"uid\"]: text}), text=\"\", origin=\"\")\n            await s.send(type=\"say\", text=f\"Udkastet til {m['from'].split('@')[0]} ligger på skærmen. Du sender det selv.\")\n            return True\n        await s.send(type=\"state\", state=\"henter\", ai=\"Claude\")\n        if job == \"sum\":\n            r = await box.summary(self.write, today)\n            await self.cast(to, type=\"show\", view=\"mail\", data=box.view(tab=\"mail\", top=r[\"top\"]), text=\"\", origin=\"\")\n        else:\n            r = await box.answer(self.write, t, text, today)\n            if not r and not about:\n                return False\n            r = r or {\"text\": \"Det kan jeg ikke finde i dine seneste mails.\", \"focus\": []}\n            await self.cast(to, type=\"show\", view=\"mail\", data=box.view(tab=\"mail\", focus=r[\"focus\"]), text=\"\", origin=\"\")\n        await s.send(type=\"say\", text=r[\"text\"])\n        return True\n\n    # ---------- "],
+          [9260,9260,"\n                    s.real = m[\"real\"] if m.get(\"real\") in KINDS else None"],
+          [12400,12400,"job = self.data.mail.intent(t)\n        if job and await self.mail_job(s, to, job, t, text):\n            return\n        "],
+          [12418,12418,")\n        if view in MAIL and not (self.private(s) and all(self.private(x) for x in to)):\n            return await s.send(type=\"say\", text=NO_MAIL"],
+          [12722,12722," or view in MAIL"],
+          [14747,14997,"return d.mail.view(tab=view), d.mail.say(view"],
+          [17849,17864,".connected()"],
+          [18704,18719,".connected()"],
+          [19723,19723,"async def post():\n            r = await asyncio.wait_for(d.mail.summary(self.write, f\"{now():%A %d.%m.%Y}\"), 20)\n            return d.mail.view(tab=\"mail\", top=r[\"top\"]), r[\"text\"]\n        "],
+          [19903,19928,"post"],
+          [20173,20188,".connected() or not any(self.private(x) for x in to)"],
+          [20520,20564,"fit = lambda x: [p for p in steps if p[\"view\"] not in MAIL or self.private(x)]\n        for x in to:\n            if x is not s:\n                await self.cast([x"],
+          [20590,20631,"fit(x)"],
+          [20727,20732,"fit(s)"],
+          [21215,21215,"\"\n        if self.data.mail.connected() and self.data.mail.intent(t):\n            return \"mail"]
+          ],
+          "jarvis_world/app/data.py":[
+          [154,184,""],
+          [294,294," import settings\nfrom ."],
+          [318,318,"\nfrom .mail import Mail"],
+          [946,1234,""],
+          [2189,2266,"mail = Mail(ha, settings.DATA_DIR / \"mail.json\")"],
+          [14634,16338,""]
+          ],
+          "jarvis_world/app/ha.py":[
+          [1083,1083,": Callable | None = None\n        self.on_ready"],
+          [2461,2461,"\n                if self.on_ready:\n                    self.on_ready()"]
+          ],
+          "jarvis_world/app/mail.py":[
+          [0,0,"\"\"\"Mail til JARVIS. Læser gennem Home Assistants IMAP. Kan hverken sende, flytte eller slette.\n\nMailene ligger kun i hukommelsen. På disken gemmes alene nummeret på den nyeste mail, så listen kan hentes igen efter en genstart.\n\"\"\"\nimport asyncio\nimport html\nimport json\nimport logging\nimport re\n\nfrom .cache import SourceError\n\nlog = logging.getLogger(\"jwc.mail\")\nKEEP, TEXT = 40, 6000\nWORD = r\"\\b(mails?|mailen|mailene|e-?mails?|indbakken?|gmail)\\b\"\nLIST = re.compile(r\"^(vis|åbn|har (jeg|vi) fået|er der( kommet)?|læs)( mig)?( mine| nogen| de)?( nye| nyeste| seneste)? (mails?|mailene|indbakken)( i dag)?$\")\nSUM = re.compile(rf\"(?=.*{WORD}).*\\b(vigtig\\w*|opsummer\\w*|overblik\\w*|resum\\w*|haster)\\b|^er der (noget |nyt )?vigtigt( nyt)?( i dag)?$\")\nREPLY = re.compile(r\"^(skriv (et )?(udkast til )?(et )?svar|lav (et )?(udkast til )?(et )?svar|svar (?!mig|os|kort|ja|nej)\\S)\")\nQUERY = re.compile(r\"^hvad (skrev|skriver|svarede|ville) |^har .+ (skrevet|svaret|sendt)\\b|^hvornår kommer (min |vores |den |en )?pakken?\\b\")\nASKING = re.compile(r\"^(hvad|hvornår|hvem|hvor|hvorfor|hvilke\\w*|hvordan|har|er|skal|kan|find|står)\\b\")\nSTOP = set(\"hvad hvem hvor hvornår hvorfor hvilken hvilke har fået skrev skriver skrevet svarede svaret sendt mail mails mailen mailene emails indbakke indbakken gmail svar skriv udkast til fra den det der som min mine mit vores jeg han hun dem og med for når kommer sidste seneste nyeste nye står ved lave lav find skal kan ville vil være blev noget nogen pakke pakken\".split())\nCARRIERS = re.compile(r\"\\b(postnord|gls|dao|bring|dhl|ups|fedex|instabox|budbee|din pakke|your parcel|your package|forsendelse|track ?(&|and|og) ?trace)\\b\", re.I)\nBILLS = re.compile(r\"\\b(faktura|regning|betalingsservice|kvittering|abonnement|invoice|forfald\\w*|rykker|girokort)\\b\", re.I)\n\n\ndef strip(t: str) -> str:\n    \"\"\"Fjerner HTML i ét gennemløb, så en underlig mail ikke kan få JARVIS til at gå i stå.\"\"\"\n    low, out, i = t.lower(), [], 0\n    while (j := t.find(\"<\", i)) >= 0:\n        out.append(t[i:j])\n        skip = next((s for s in (\"!--\", \"style\", \"script\", \"head>\", \"title\") if low.startswith(s, j + 1)), None)\n        end = low.find(\"-->\" if skip == \"!--\" else \"</\" + skip.rstrip(\">\"), j) if skip else j\n        k = t.find(\">\", end) if end >= 0 else -1\n        if k < 0:\n            return \"\".join(out)\n        out.append(\"\\n\" if re.match(r\"</?(br|p|div|tr|h\\d|li)\\b\", low[j:j + 6]) else \" \")\n        i = k + 1\n    return \"\".join(out) + t[i:]\n\n\ndef clean(t: str) -> str:\n    \"\"\"Ren tekst: ingen HTML, ingen lange sporingslinks.\"\"\"\n    t = t[:400_000]\n    if re.search(r\"<(html|body|div|table|p|br|span)\\b\", t, re.I):\n        t = strip(t)\n    t = re.sub(r\"[\\u200b-\\u200f\\u034f\\u00ad\\ufeff]\", \"\", html.unescape(t))[:60_000]\n    t = re.sub(r\"https?://\\S{50,}\", \"[link]\", t)\n    return re.sub(r\"\\n[ \\n]+\", \"\\n\\n\", re.sub(r\"[ \\t\\r\\xa0]+\", \" \", t)).strip()[:TEXT]\n\n\ndef words(t: str) -> list[str]:\n    return [w[:max(4, len(w) - 2)] if len(w) > 5 else w for w in re.findall(r\"[\\wæøå]{3,}\", t.lower()) if w not in STOP]\n\n\ndef loose_json(t: str) -> dict:\n    m = re.search(r\"\\{.*\\}\", t, re.S)\n    try:\n        d = json.loads(m[0]) if m else {}\n    except ValueError:\n        d = {}\n    return d if isinstance(d, dict) else {}\n\n\nclass Mail:\n    def __init__(self, ha, path):\n        self.ha, self.path = ha, path\n        self.box: dict[str, dict] = {}\n        self.walked: set[str] = set()\n        self.jobs: set[asyncio.Task] = set()\n        self.cache: tuple | None = None  # (mailene, resuméet), så samme indbakke ikke sendes til AI to gange\n        try:\n            self.last = {str(k): int(v) for k, v in json.loads(path.read_text(\"utf-8\")).items()}\n        except (OSError, ValueError, AttributeError, TypeError):\n            self.last = {}\n\n    # ---------- Hent ----------\n    def _bg(self, coro):\n        t = asyncio.create_task(coro)\n        self.jobs.add(t)\n        t.add_done_callback(self.jobs.discard)\n\n    def put(self, entry: str, uid: str, d: dict) -> dict:\n        key = f\"{entry}:{uid}\" if entry else uid\n        old = self.box.get(key, {})\n        head = d.get(\"headers\") or {}\n        heavy = any(\"high\" in str(v).lower() or str(v).lstrip(\"['\\\"\").startswith(\"1\") for k, v in head.items() if k.lower() in (\"importance\", \"x-priority\"))\n        text = clean(str(d.get(\"text\") or \"\"))\n        self.box[key] = m = {\"uid\": key, \"n\": int(uid) if uid.isdigit() else 0, \"from\": str(d.get(\"sender\") or old.get(\"from\") or \"\")[:160],\n                             \"subject\": str(d.get(\"subject\") or old.get(\"subject\") or \"(uden emne)\")[:240], \"at\": str(d.get(\"date\") or old.get(\"at\") or \"\").replace(\" \", \"T\", 1) or None,\n                             \"important\": heavy or old.get(\"important\", False), \"text\": max(text, old.get(\"text\", \"\"), key=len)}\n        for k in [x[\"uid\"] for x in self.all()[KEEP:]]:\n            self.box.pop(k)\n        return m\n\n    def on_event(self, d: dict):\n        uid, entry = str(d.get(\"uid\") or \"\"), str(d.get(\"entry_id\") or \"\")\n        if not uid:\n            return\n        self.put(entry, uid, d)\n        if entry and uid.isdigit():\n            if int(uid) > self.last.get(entry, 0):\n                self.last[entry] = int(uid)\n                try:\n                    self.path.write_text(json.dumps(self.last), \"utf-8\")\n                except OSError as err:\n                    log.warning(\"Mailnummer kunne ikke gemmes: %s\", err)\n            self._bg(self.fetch(entry, int(uid)))\n            self.start(entry)\n\n    def ready(self):\n        \"\"\"Efter en genstart: hent de seneste mails igen.\"\"\"\n        for entry in self.last:\n            self.start(entry)\n\n    def start(self, entry: str):\n        if entry not in self.walked:\n            self.walked.add(entry)\n            self._bg(self.walk(entry, self.last[entry]))\n\n    async def fetch(self, entry: str, uid: int) -> bool:\n        try:\n            r = (await self.ha.service(\"imap\", \"fetch\", {\"entry\": entry, \"uid\": str(uid)}, response=True, timeout=30))[\"response\"]\n        except (RuntimeError, ConnectionError, TimeoutError, KeyError, TypeError):\n            return False\n        if not r or not (r.get(\"sender\") or r.get(\"subject\")):\n            return False\n        self.put(entry, str(uid), r)\n        return True\n\n    async def walk(self, entry: str, top: int):\n        \"\"\"Først det, der kom, mens appen var lukket, så bagud. Én ad gangen, for hver hentning er et login.\"\"\"\n        miss, n = 0, top\n        while miss < 4:\n            n += 1\n            miss = 0 if await self.fetch(entry, n) else miss + 1\n        got = miss = 0\n        for n in range(top, max(0, top - 80), -1):\n            ok = await self.fetch(entry, n)\n            got, miss = got + ok, 0 if ok else miss + 1\n            if got >= 25 or miss >= 20:\n                break\n            await asyncio.sleep(.2)\n        if not got:\n            self.walked.discard(entry)\n        log.info(\"Mail: hentede %d tidligere mails\", got)\n\n    # ---------- Vis ----------\n    def all(self) -> list[dict]:\n        return sorted(self.box.values(), key=lambda m: m[\"n\"], reverse=True)\n\n    def connected(self) -> bool:\n        return bool(self.box) or any(p == \"imap\" for p in self.ha.platform_of.values())\n\n    def view(self, **more) -> dict:\n        pub = [{k: v for k, v in m.items() if k not in (\"text\", \"n\")} for m in self.all()]\n        return {\"connected\": self.connected(), \"mails\": pub, \"parcels\": [m for m in pub if CARRIERS.search(m[\"from\"] + \" \" + m[\"subject\"])],\n                \"bills\": [m for m in pub if BILLS.search(m[\"subject\"])], **more}\n\n    def say(self, tab: str = \"mail\") -> str:\n        if not self.connected():\n            return \"Mail er ikke forbundet endnu, så jeg kan ikke se mails eller pakker.\"\n        v = self.view()\n        if tab == \"pakker\":\n            return f\"{len(v['parcels'])} mails handler om pakker. Den nyeste er {v['parcels'][0]['subject']}.\" if v[\"parcels\"] else \"Der er ingen nye mails om pakker.\"\n        if tab == \"regninger\":\n            return f\"{len(v['bills'])} mails ligner regninger eller abonnementer.\"\n        return \"De nyeste mails: \" + \". \".join(m[\"subject\"].rstrip(\".\") for m in v[\"mails\"][:3]) + \".\" if v[\"mails\"] else \"Jeg har ikke modtaget nogen mails endnu.\"\n\n    # ---------- Forstå ----------\n    def intent(self, t: str) -> str | None:\n        if LIST.match(t):\n            return None\n        if SUM.search(t):\n            return \"sum\"\n        if REPLY.match(t):\n            return \"svar\"\n        if QUERY.match(t) or (re.search(WORD, t) and ASKING.match(t)):\n            return \"find\"\n        return None\n\n    def find(self, t: str) -> list[tuple[int, dict]]:\n        ws = words(t)\n        hit = [(sum(4 * (w in m[\"from\"].lower()) + 3 * (w in m[\"subject\"].lower()) + (w in m[\"text\"].lower()) for w in ws), m) for m in self.all()]\n        return sorted((h for h in hit if h[0]), key=lambda h: (-h[0], -h[1][\"n\"]))\n\n    @staticmethod\n    def sheet(ms: list[dict], size: int) -> str:\n        return \"\\n\\n\".join(f\"[{i}] Fra: {m['from']}\\nDato: {m['at'] or 'ukendt'}\\nEmne: {m['subject']}\\n{m['text'][:size]}\" for i, m in enumerate(ms, 1))\n\n    async def summary(self, write, today: str) -> dict:\n        ms = self.all()[:25]\n        if not ms:\n            return {\"text\": self.say(), \"top\": []}\n        key = tuple(m[\"uid\"] for m in ms) + (today,)\n        if self.cache and self.cache[0] == key:\n            return self.cache[1]\n        r = loose_json(await write(f\"I dag er det {today}. Du er sekretær. Find de højst 3 mails, der kræver handling eller er personligt vigtige. Reklamer, nyhedsbreve og kvitteringer er ikke vigtige. \"\n                                   'Svar kun med JSON: {\"tekst\": \"højst 3 korte sætninger, der kan læses højt\", \"vigtige\": [{\"nr\": 1, \"hvorfor\": \"højst 12 ord, med frist hvis den fremgår\"}]}. Er intet vigtigt, så skriv det i tekst, og lad listen være tom.', self.sheet(ms, 700)))\n        if not r.get(\"tekst\"):\n            raise SourceError(\"Resuméet kunne ikke læses\")\n        top = [{\"uid\": ms[int(x[\"nr\"]) - 1][\"uid\"], \"why\": str(x.get(\"hvorfor\") or \"\")[:160]} for x in r.get(\"vigtige\") or []\n               if isinstance(x, dict) and str(x.get(\"nr\", \"\")).isdigit() and 1 <= int(x[\"nr\"]) <= len(ms)][:3]\n        out = {\"text\": str(r[\"tekst\"])[:600], \"top\": top}\n        self.cache = (key, out)\n        return out\n\n    async def answer(self, write, t: str, question: str, today: str) -> dict | None:\n        \"\"\"Svar på et frit spørgsmål. None betyder, at ingen mail handler om det.\"\"\"\n        ms = [m for _, m in self.find(t)[:8]]\n        ms += [m for m in self.all() if m not in ms][:20 - len(ms)]\n        if not ms:\n            return None\n        r = loose_json(await write(f\"I dag er det {today}. Svar på spørgsmålet ud fra mailene. Spørgsmål: {question!r}. \"\n                                   'Svar kun med JSON: {\"svar\": \"højst 3 korte sætninger, der kan læses højt\", \"nr\": [numrene på de mails, svaret bygger på]}. Findes svaret ikke i mailene, så svar {\"svar\": \"\", \"nr\": []}.',\n                                   self.sheet(ms[:8], 3000) + (\"\\n\\n\" + \"\\n\".join(f\"[{i}] Fra: {m['from']} | Emne: {m['subject']}\" for i, m in enumerate(ms[8:], 9)) if ms[8:] else \"\")))\n        if not r.get(\"svar\"):\n            return None\n        nr = [int(x) for x in r.get(\"nr\") or [] if str(x).isdigit() and 1 <= int(x) <= len(ms)] if isinstance(r.get(\"nr\"), list) else []\n        return {\"text\": str(r[\"svar\"])[:700], \"focus\": [ms[i - 1][\"uid\"] for i in nr]}\n\n    def target(self, t: str) -> dict | None:\n        \"\"\"Hvilken mail skal besvares? Kun afsender og emne tæller, så han aldrig svarer på den forkerte.\"\"\"\n        who = re.split(r\"\\s(?:at|og sig|og skriv|med)\\s\", t, maxsplit=1)[0]\n        ws = words(who)\n        if not ws:\n            return next(iter(self.all()), None)\n        return next((m for m in self.all() if any(w in (m[\"from\"] + \" \" + m[\"subject\"]).lower() for w in ws)), None)\n\n    async def draft(self, write, uid: str, wish: str = \"\") -> str:\n        m = self.box.get(uid)\n        if not m:\n            raise SourceError(\"Mailen er ikke længere i hukommelsen\")\n        return await write(\"Skriv et kort, venligt og professionelt udkast til svar på mailen, skrevet som modtageren. Skriv kun selve svaret. Hvis noget skal afgøres af modtageren, så skriv det i [kantede parenteser].\",\n                           f\"Fra: {m['from']}\\nEmne: {m['subject']}\\n\\n{m['text']}\\n\\nModtagerens ønske til svaret: {wish or 'ingen'}\")\n"]
+          ],
+          "jarvis_world/app/main.py":[
+          [800,800," MAIL,"],
+          [2189,2189,", ha.on_ready"],
+          [2217,2224,"mail.on_event, core.data.mail.ready"],
+          [15143,15143,", s: str = Query(\"\", max_length=20)"],
+          [15351,15351,")\n    if name in MAIL:\n        core.guarded(s"],
+          [17914,17914,"@app.get(\"/jarvis/api/mail/{uid}\")\nasync def mail_text(uid: str, s: str = Query(\"\", max_length=20)):\n    \"\"\"Én mail som ren tekst, kun til pc og mobil.\"\"\"\n    core.guarded(s)\n    m = core.data.mail.box.get(uid)\n    if not m:\n        raise HTTPException(404)\n    return {\"text\": m[\"text\"]}\n\n\n"],
+          [18008,18042,"= Field(\"\", max_length=80)\n    s: str = Field(\"\", max_length=20"],
+          [18206,18358,"core.guarded(d.s"],
+          [18386,18715,"data.mail.draft(core.write, d.uid, d.text"]
+          ],
+          "jarvis_world/config.yaml":[
+          [33,34,"2"]
+          ]
+          }
+          OPS
+          python3 - <<'PY'
+          import json, os
+          for f, ops in json.load(open('/tmp/ops.json', encoding='utf8')).items():
+              t = open(f, encoding='utf8', newline='').read() if os.path.exists(f) else ''
+              for s, e, n in reversed(ops): t = t[:s] + n + t[e:]
+              open(f, 'w', encoding='utf8', newline='').write(t)
+          PY
+          (cd core && npm ci && npm run build)
+          python3 - <<'PY'
+          import hashlib
+          want = {
+              'core/src/control.ts': '5124b5fd4382698e',
+              'core/src/store.ts': '04c2211089552d4c',
+              'core/src/style.css': 'bba9d49adf81b249',
+              'core/src/views.tsx': '6dba512c600701cb',
+              'jarvis_world/DOCS.md': 'ca695937e8ffaadb',
+              'jarvis_world/app/__init__.py': 'c6757883c005ec64',
+              'jarvis_world/app/core.py': 'f85bbdaa24da3f30',
+              'jarvis_world/app/data.py': 'c62323967ccc00cc',
+              'jarvis_world/app/ha.py': '4828f454ee925570',
+              'jarvis_world/app/mail.py': '0c0d95ea5c64ead0',
+              'jarvis_world/app/main.py': 'f9c11ee68af2a789',
+              'jarvis_world/config.yaml': '0218098d9911fa4d',
+              'jarvis_world/static/core/core.css': '2932f57fd7750a84',
+              'jarvis_world/static/core/core.js': 'bd0cf8731fd41820',
+          }
+          bad = [f for f, h in want.items() if hashlib.sha256(open(f, 'rb').read()).hexdigest()[:16] != h]
+          assert not bad, bad
+          PY
+          git add core/src jarvis_world
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Jarvis 5.2.0: mail som sekretær, kun på pc og mobil"
+          git push
