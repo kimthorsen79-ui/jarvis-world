@@ -9387,6 +9387,8 @@ async function it(e, t, n) {
 		case "demo":
 			nt();
 			return;
+		case "haand": return;
+		case "haand_fra": return void window.dispatchEvent(new Event("jwc-hands-off"));
 		case "stop": return E();
 	}
 }
