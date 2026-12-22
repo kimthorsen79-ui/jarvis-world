@@ -28,7 +28,7 @@ export function linger() {
   back = window.setTimeout(() => { if (get().phase !== 'klar' || get().approval) linger(); else show(null); }, s * 1000 * (get().kind === 'tv' ? 3 : 1));
 }
 export function show(view: string | null, data: unknown = null, from = '') {
-  const was = get().view; set({ view, data, from, saver: false, ...(view === 'verden' ? { world: true } : { land: 0, rift: false, dest: null }) }); report(); linger();
+  const was = get().view; set({ view, data, from, task: view ?? '', saver: false, ...(view === 'verden' ? { world: true } : { land: 0, rift: false, dest: null }) }); report(); linger();
   if (view === 'verden') { if (was !== 'verden') void bifrost(); } else { trip++; hooks.spin(null); setTimeout(() => { if (get().view !== 'verden') { globe = false; set({ world: false }); } }, 60000); }
 }
 /** Bifrost: ansigtet bliver til en klode, portalen åbner, og God's Eye overtager, når den melder sig klar. Kan afbrydes når som helst. */
@@ -41,7 +41,7 @@ async function bifrost() {
 export async function open(view: string) {
   audio.hush(); turn++; set({ reply: '', heard: '', ai: '' });
   if (view === 'verden') return show('verden');
-  phase('modtager');
+  set({ phase: 'modtager', task: view });
   try { const r = await (await body(await fetch(api('view/' + view)))).json(); show(view, r.data); phase('klar'); }
   catch (e) { fault((e as Error).message); }
 }
@@ -55,7 +55,7 @@ async function on(m: any) {
     case 'screens': set({ screens: m.screens }); break;
     case 'mode': set({ mode: m.mode }); break;
     case 'alerts': if (m.alerts.length > get().alerts.length) sfx.alert(); set({ alerts: m.alerts }); break;
-    case 'state': set({ phase: m.state, ...(m.ai ? { ai: m.ai } : {}) }); break;
+    case 'state': set({ phase: m.state, ...(m.ai ? { ai: m.ai } : {}), ...(m.task != null ? { task: m.task } : {}) }); break;
     case 'show': set({ approval: null, ...(m.text ? { reply: m.text } : {}) }); show(m.view, m.data, m.origin); if (get().phase === 'analyse') phase('modtager'); break;
     case 'delta': set({ reply: get().reply + m.text, ai: m.ai }); break;
     case 'tts': if (loud()) talking = speakUrl(api('tts/' + m.url).href); break;
@@ -107,9 +107,9 @@ export const toggle = (k: keyof typeof KEY) => set(opt(k, !get()[k], '')[0]);
 export const setProfile = (p: string) => { save('profil', p); set({ profile: p }); };
 export function ask(text: string, bySpeech = false) {
   const plain = text.toLowerCase().replace(/^\s*(hey |hej )?jarvis[, ]*/, '').replace(/[.!?]+$/, '').trim();
-  for (const [rx, f] of LOCAL) { const m = plain.match(rx); if (m) { audio.hush(); audio.cancelRecord(); turn++; tell({ type: 'stop' }); const [p, line] = f(m); set({ ...p, heard: text, reply: line, ai: '', phase: 'klar' }); if (line) { spoken = bySpeech; talking = loud() ? say(line) : null; more = false; void after(turn); } return; } }
+  for (const [rx, f] of LOCAL) { const m = plain.match(rx); if (m) { audio.hush(); audio.cancelRecord(); turn++; tell({ type: 'stop' }); const [p, line] = f(m); set({ ...p, heard: text, reply: line, ai: '', task: '', phase: 'klar' }); if (line) { spoken = bySpeech; talking = loud() ? say(line) : null; more = false; void after(turn); } return; } }
   audio.hush(); audio.cancelRecord(); turn++; talking = null; more = false; spoken = bySpeech; if (!bySpeech) rounds = 0;
-  set({ heard: text, reply: '', ai: '', phase: 'analyse' });
+  set({ heard: text, reply: '', ai: '', task: '', phase: 'analyse' });
   if (!tell({ type: 'ask', text, voice: loud() })) fault('Forbindelsen til Home Assistant er væk. Jeg prøver igen.');
 }
 async function hear(seconds: number) {
