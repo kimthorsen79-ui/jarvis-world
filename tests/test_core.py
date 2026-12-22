@@ -98,3 +98,6 @@ def test_no_sensitive_actions():
     for q in ("lås op", "deaktiver alarmen", "send en mail"):
         run(q)
     bad = {"lock", "alarm_control_panel", "notify", "calendar"}; assert not [c for c in H.get(F + "calls").json() if c[0] in bad and c[1] != "get_events"]
+@pytest.mark.parametrize("say,word", [("Start håndstyring", "knappen HÅND"), ("Jarvis, styr kloden med hænderne", "knappen HÅND"), ("Slå håndstyring til", "knappen HÅND"), ("Sluk håndstyring", "slukket"), ("Slå håndstyringen fra", "slukket")])
+def test_hands(say, word):
+    g = run(say)[0]; assert last(g, "show")["view"] == "verden" and word in last(g, "say")["text"], g
