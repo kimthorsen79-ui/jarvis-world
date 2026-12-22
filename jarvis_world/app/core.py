@@ -9,20 +9,21 @@ import logging
 import re
 import secrets
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import WebSocket
 
-from . import settings
+from . import agenda, settings
 from .cache import SourceError
 from .commands import STARTED, parse, without_name
-from .data import Data, now
+from .data import TZ, Data, clock, listed, now
 from .mail import WORD as MAIL_WORD
 
 log = logging.getLogger("jwc.core")
 MAIL = ("mail", "pakker", "regninger")
 PRIVAT = ("pc", "mobil")  # de eneste skærme, der må vise mails
+NO_OWN = "Din egen kalender bruger jeg kun på din pc og mobil."
 NO_MAIL = "Mails vises kun på din pc og mobil."
 FAILS = (SourceError, ConnectionError, RuntimeError, TimeoutError, KeyError, ValueError)
 KINDS = {"tv": r"fjernsyn(?:et)?|tv(?:'?et)?|frame", "ipad": r"i?pad(?:'?en)?|tablet(?:ten)?", "mobil": r"mobil(?:en)?|telefon(?:en)?|iphone(?:n)?",
@@ -277,6 +278,8 @@ class Core:
             return await self.run_scene(s, scene)
         if await self.music_cmd(s, t) or await self.add_item(s, t, text):
             return
+        if await self.event_cmd(s, t, text):
+            return
         job = self.data.mail.intent(t)
         if job and await self.mail_job(s, to, job, t, text):
             return
@@ -286,9 +289,12 @@ class Core:
         if view in ("morgen", "aften"):
             return await self.briefing(to, s, view)
         if view:
-            data, line = await self.view(view, t)
+            own = self.private(s) and all(self.private(x) for x in to)
+            data, line = await self.view(view, t, own)
+            if view == "kalender" and ASK.match(t) and self.o["ai_task_entity"]:
+                line = await self.look_up(text, own) or line
             await self.cast(to, type="show", view=view, data=data, text="", origin="" if to == [s] else s.name)
-            if not ASK.match(t) or view in MAIL or not self.o["conversation_agent"]:
+            if not ASK.match(t) or view in MAIL or (view == "kalender" and self.o["ai_task_entity"]) or not self.o["conversation_agent"]:
                 return await s.send(type="say", text=line if to == [s] else f"Viser det på {KIND_NAME[kind]}. {line}")
             return await self.ai(s, text, voice)
         hit = parse(t)
@@ -300,11 +306,16 @@ class Core:
                                 silent=hit[0] in ("nyhedsrejse", "nyhedssted", "nyheder30") and res["ok"])
         await self.ai(s, text, voice)
 
-    async def view(self, view: str, t: str = "") -> tuple[dict, str]:
+    async def view(self, view: str, t: str = "", own: bool = False) -> tuple[dict, str]:
         d = self.data
         if view == "kalender":
-            c, n = await d.calendar(7), ahead_of(t)
-            return {**c, "focus": n}, d.say_day(c, now().date() + timedelta(days=n))
+            today = now().date()
+            day = agenda.find_date(t, today)[0] or today
+            if re.search(rf"\b{agenda.DAYS[today.weekday()]}\b", t) and not re.search(r"næste|\d", t):
+                day = today
+            n = (day - today).days
+            c = await d.calendar(7, own=own, start=day if n > 6 else None)
+            return {**c, "focus": 0 if n > 6 else n}, d.say_day(c, day)
         if view == "vejr":
             w, n = await d.weather(), ahead_of(t)
             return {**w, "focus": n}, d.say_weather(w, n)
@@ -386,6 +397,7 @@ class Core:
     # ---------- Briefinger ----------
     async def briefing(self, to, s: Screen, kind: str):
         d, today = self.data, now().date()
+        own = self.private(s) and all(self.private(x) for x in to)
 
         async def part(view, make):
             try:
@@ -400,12 +412,12 @@ class Core:
             return data, line
 
         async def tomorrow():
-            c = await d.calendar(7)
+            c = await d.calendar(7, own=own)
             return {**c, "focus": 1}, d.say_day(c, today + timedelta(days=1))
         async def post():
             r = await asyncio.wait_for(d.mail.summary(self.write, f"{now():%A %d.%m.%Y}"), 20)
             return d.mail.view(tab="mail", top=r["top"]), r["text"]
-        jobs = {"morgen": [("vejr", lambda: self.view("vejr")), ("kalender", lambda: self.view("kalender")), ("opgaver", lambda: self.view("opgaver")),
+        jobs = {"morgen": [("vejr", lambda: self.view("vejr")), ("kalender", lambda: self.view("kalender", own=own)), ("opgaver", lambda: self.view("opgaver")),
                            ("mail", post), ("energi", lambda: self.view("energi")), ("nyheder", news)],
                 "aften": [("nyheder", news), ("kalender", tomorrow), ("vejr", lambda: self.view("vejr", "i morgen")), ("hus", lambda: self.view("hus"))]}[kind]
         if not d.mail.connected() or not any(self.private(x) for x in to):
@@ -432,6 +444,8 @@ class Core:
             return "musik"
         if LIST_ADD.match(t):
             return "opgaver"
+        if agenda.wants(t, now().date()):
+            return "kalender"
         if self.data.mail.connected() and self.data.mail.intent(t):
             return "mail"
         view = find_view(t)
@@ -463,11 +477,11 @@ class Core:
         await self.ha.service(e.split(".")[0], "turn_on", {}, {"entity_id": e})
         await s.send(type="say", text=f"{name} er sat i gang.")
 
-    async def propose(self, s: Screen, act: dict, title: str, about: str, note: str = ""):
+    async def propose(self, s: Screen, act: dict, title: str, about: str, note: str = "", say: str = ""):
         i = secrets.token_hex(6)
         self.pending = {k: v for k, v in self.pending.items() if time.time() - v["t"] < 90 and v["screen"] != s.id}
         self.pending[i] = {**act, "screen": s.id, "t": time.time()}
-        await s.send(type="approve", id=i, title=title, about=about, note=note)
+        await s.send(type="approve", id=i, title=title, about=about, note=note, say=say)
 
     async def answer(self, s: Screen, i: str, ok: bool):
         p = self.pending.pop(i, None)
@@ -476,12 +490,91 @@ class Core:
             return await s.send(type="say", text="Den forespørgsel er udløbet. Sig det igen.")
         if not ok:
             return await s.send(type="say", text="Forstået. Jeg gør ingenting.")
+        if p["kind"] == "event":
+            return await self.create_event(s, p)
         try:
             self.approved.add(p["entity"])
             self.ok_file.write_text(json.dumps(sorted(self.approved)), "utf-8")
             await self.run_scene(s, p["entity"])
         except (*FAILS, OSError) as err:
             await s.send(type="error", text=f"Det lykkedes ikke: {err}")
+
+    # ---------- Kalender ----------
+    async def look_up(self, question: str, own: bool) -> str:
+        """Svar på et spørgsmål ud fra de næste 60 dage. Tom tekst betyder, at dagens linje må række."""
+        try:
+            c = await self.data.calendar(60, own=own)
+            if not c["events"]:
+                return ""
+            row = lambda e: f"{agenda.DAYS[(a := datetime.fromisoformat(e['start'])).weekday()]} {a:%d.%m.%Y} " + ("hele dagen" if e["all_day"] else f"{a:%H.%M}-{datetime.fromisoformat(e['end']):%H.%M}") + f": {e['title']}"
+            return (await self.write(f"I dag er det {agenda.DAYS[now().weekday()]} {now():%d.%m.%Y kl. %H.%M}. Svar på spørgsmålet ud fra kalenderen med højst 2 korte sætninger, der kan læses højt. "
+                                     f"Står det ikke i kalenderen, så sig det. Spørgsmål: {question!r}.", "\n".join(row(e) for e in c["events"][:150])))[:500]
+        except FAILS as err:
+            log.info("Kalendersvar: %s", err)
+            return ""
+
+    async def event_cmd(self, s: Screen, t: str, text: str) -> bool:
+        """Læser en ny aftale op og beder om et ja. Intet bliver skrevet, før den er godkendt."""
+        own, shared, today = self.o["own_calendar"], self.o["shared_calendar"], now().date()
+        if own and agenda.CHANGE.match(t):
+            await s.send(type="say", text="Jeg kan kun oprette nye aftaler. Dem, der allerede står der, flytter eller sletter du selv i Google Kalender.")
+            return True
+        if not agenda.wants(text, today):
+            return False
+        p = agenda.parse(text, today)
+        if not (own or shared):
+            await s.send(type="say", text="Der er ikke valgt en kalender, jeg må skrive i.")
+            return True
+        note = ""
+        where = shared if p["shared"] else own
+        if p["shared"] and not shared:
+            where, note = own, "Fælleskalenderen kan jeg kun læse, så den kommer i din egen."
+        if where == own and not self.private(s):
+            await s.send(type="say", text=NO_OWN)
+            return True
+        if self.ha.states.get(where, {}).get("state") in (None, "unavailable"):
+            await s.send(type="say", text="Kalenderen svarer ikke lige nu, så jeg har ikke oprettet noget.")
+            return True
+        if not p["title"] or not p["day"]:
+            await s.send(type="say", text="Hvad skal aftalen hedde? Sig det hele igen, for eksempel: sæt tandlæge på torsdag klokken 14." if not p["title"]
+                         else f"Hvilken dag skal {p['title']} stå? Sig det hele igen med dag og klokkeslæt.")
+            return True
+        a, b = agenda.span(p, TZ)
+        if b <= now():
+            await s.send(type="say", text="Det tidspunkt er allerede gået. Sig aftalen igen med en ny dag eller tid.")
+            return True
+        clash = ""
+        if p["start"] is not None:
+            try:
+                c = await self.data.calendar(2, own=self.private(s), start=p["day"])
+                hit = [e for e in c["events"] if not e["all_day"] and datetime.fromisoformat(e["start"]) < b and datetime.fromisoformat(e["end"]) > a]
+                if hit:
+                    clash = "Der står allerede " + listed([f"{e['title']} klokken {clock(e['start'])}" for e in hit[:3]]) + "."
+            except FAILS as err:
+                log.info("Overlap: %s", err)
+                clash = "Jeg kunne ikke se, om du har andet på det tidspunkt."
+        name = "fælleskalenderen" if where != own else "din kalender"
+        title, about = f"Skal jeg sætte {p['title']} i {name} {agenda.say_when(p)}?", f"{note} {clash}".strip()
+        await self.propose(s, {"kind": "event", "entity": where, "event": p, "name": name}, title, about, "Intet bliver oprettet, før du siger ja.", f"{about} {title}".strip())
+        return True
+
+    async def create_event(self, s: Screen, p: dict):
+        e = p["event"]
+        a, b = agenda.span(e, TZ)
+        when = {"start_date": a.date().isoformat(), "end_date": b.date().isoformat()} if e["start"] is None else {"start_date_time": a.isoformat(), "end_date_time": b.isoformat()}
+        await s.send(type="state", state="udfører", task="kalender")
+        try:
+            await self.ha.service("calendar", "create_event", {"summary": e["title"], **when}, {"entity_id": p["entity"]})
+        except TimeoutError:
+            return await s.send(type="error", text="Google svarede ikke i tide. Se i kalenderen, om aftalen kom med, før du prøver igen.")
+        except FAILS as err:
+            return await s.send(type="error", text=f"Aftalen blev ikke oprettet: {err}")
+        try:
+            data, _ = await self.view("kalender", f"den {e['day'].day}/{e['day'].month}/{e['day'].year}", self.private(s))
+            await s.send(type="show", view="kalender", data=data, text="")
+        except FAILS as err:
+            log.info("Visning efter ny aftale: %s", err)
+        await s.send(type="say", text=f"{e['title']} står nu i {p['name']} {agenda.say_when(e)}.", done=True)
 
     async def music_cmd(self, s: Screen, t: str) -> bool:
         act = next((a for a, rx in MUSIC if re.match(rx, t)), None)

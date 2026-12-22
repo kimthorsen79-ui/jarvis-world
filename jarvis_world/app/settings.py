@@ -35,6 +35,8 @@ DEFAULTS = {
     "user_name": "",
     "calendars": [],
     "work_calendars": [],
+    "own_calendar": "",
+    "shared_calendar": "",
     "todo_lists": [],
     "weather_entity": "",
     "scenes": [],

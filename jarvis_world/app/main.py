@@ -381,7 +381,8 @@ async def core_view(name: str, q: str = Query("", max_length=80), s: str = Query
     if name in MAIL:
         core.guarded(s)
     try:
-        data, text = await core.view(name, q)
+        me = core.screens.get(s)
+        data, text = await core.view(name, q, own=bool(me and core.private(me)))
     except FAILS as err:
         raise SourceError(str(err) or "Kilden svarer ikke") from err
     return {"data": data, "text": text}

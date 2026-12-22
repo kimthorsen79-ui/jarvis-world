@@ -85,3 +85,9 @@ JARVIS står ved siden af teksten, og øjnene viser, hvilken opgave han er i gan
 | Hvid | Kalender, opgaver, mail, executive |
 | Turkis | Vejr, nyheder, rejser, God's Eye |
 | Lilla | Almindelige spørgsmål til AI |
+
+## Kalender (5.3.0)
+
+- `own_calendar`: din egen kalender. Den vises kun på pc og mobil, og det er her, nye aftaler havner. `shared_calendar`: en fælles kalender, Jarvis også må skrive i. Den kan stå tom.
+- Sig fx "Sæt tandlæge på torsdag klokken 14". Jarvis læser aftalen op, advarer om overlap og opretter den først, når du siger ja. Uden klokkeslæt gælder den hele dagen, og uden sluttid varer den en time.
+- Han kan ikke flytte eller slette aftaler. Reglerne for dato og tid står i `app/agenda.py` og bruger ingen AI.

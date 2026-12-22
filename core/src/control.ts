@@ -65,7 +65,7 @@ async function on(m: any) {
     case 'final': more = m.more; set({ reply: m.text, ai: m.ai, usage: m.usage }); setTimeout(() => void after(turn), 120); break;
     case 'say': more = false; if (m.ok !== false && (m.brief || m.done || get().phase === 'udfører')) { hooks.gold(); sfx.success(); } set({ reply: m.text, ai: '' }); if (m.ok === false) { fault(m.text); break; } if (loud() && !m.silent && !m.brief) talking = say(m.text); else if (m.brief) audio.chime(); await after(turn); break;
     case 'error': fault(m.text); if (loud()) { talking = say(m.text); await after(turn, true); } break;
-    case 'approve': set({ approval: m, phase: 'klar', reply: '' }); talking = loud() ? say(m.title) : null; more = true; await after(turn); break;
+    case 'approve': set({ approval: m, phase: 'klar', reply: '' }); talking = loud() ? say(m.say || m.title) : null; more = true; await after(turn); break;
     case 'approved': if (get().approval?.id === m.id) set({ approval: null }); break;
     case 'idle': phase('klar'); if (m.bye) set({ reply: '', heard: '' }); rounds = 99; break;
     case 'briefing': await briefing(m); break;

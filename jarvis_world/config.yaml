@@ -1,5 +1,5 @@
 name: "J.A.R.V.I.S."
-version: "5.2.0"
+version: "5.3.0"
 slug: jarvis_world
 description: "ASGARD 2050 – Son of Thor: levende 3D-karakter, sekretær og butler på dansk, med God's Eye"
 arch: [amd64]
@@ -60,6 +60,8 @@ schema:
   home_exclude: [str]
   calendars: [str]
   work_calendars: [str]
+  own_calendar: str?
+  shared_calendar: str?
   todo_lists: [str]
   scenes: [str]
   kpi_entities: [str]

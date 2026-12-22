@@ -61,21 +61,30 @@ class Data:
         return self.ha.states.get(eid, {}).get("attributes", {}).get("friendly_name", eid)
 
     # ---------- Kalender ----------
-    async def calendar(self, days: int = 7, work: bool = False) -> dict:
-        ids = [c for c in self.o["work_calendars" if work else "calendars"] if c in self.ha.states]
+    async def calendar(self, days: int = 7, work: bool = False, own: bool = False, start: date | None = None) -> dict:
+        """own er brugerens egen kalender. Den må kun hentes til en privat skærm."""
+        mine = self.o["own_calendar"]
+        ids = [c for c in self.o["work_calendars" if work else "calendars"] if c in self.ha.states and (work or c != mine)]
+        if own and mine in self.ha.states:
+            ids.append(mine)
         if not ids:
             return {"connected": False, "events": [], "days": days}
-        start = now().replace(hour=0, minute=0, second=0, microsecond=0)
+        start = datetime.combine(start or now().date(), datetime.min.time(), TZ)
         res = await self.ha.service("calendar", "get_events", {"start_date_time": start.isoformat(), "end_date_time": (start + timedelta(days=days)).isoformat()},
                                     {"entity_id": ids}, response=True)
-        out = []
-        for cal, v in res["response"].items():
+        out, seen = [], set()
+        for cal, v in sorted(res["response"].items(), key=lambda x: x[0] == mine):
             for e in v["events"]:
                 whole = len(e["start"]) == 10
                 a = datetime.fromisoformat(e["start"])
                 b = datetime.fromisoformat(e["end"])
                 a, b = (a.replace(tzinfo=TZ), b.replace(tzinfo=TZ)) if whole else (a.astimezone(TZ), b.astimezone(TZ))
-                out.append({"title": e["summary"], "start": a.isoformat(), "end": b.isoformat(), "all_day": whole, "place": e.get("location"), "calendar": self.name(cal)})
+                key = (a, b, e["summary"].strip().casefold())
+                if key in seen:  # samme aftale står i begge kalendere
+                    continue
+                seen.add(key)
+                out.append({"title": e["summary"], "start": a.isoformat(), "end": b.isoformat(), "all_day": whole, "place": e.get("location"),
+                            "calendar": "Din egen kalender" if cal == mine else self.name(cal), "own": cal == mine})
         out.sort(key=lambda e: (e["start"], not e["all_day"]))
         return {"connected": True, "events": out, "days": days, "from": start.isoformat(), "calendars": [self.name(i) for i in ids]}
 
