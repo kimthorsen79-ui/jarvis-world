@@ -165,8 +165,7 @@ class Core:
                     self.stop(s)
                     s.job = self.bg(self.guard(s, str(m.get("text") or "")[:600], bool(m.get("voice", True))))
                 elif k == "stop":
-                    self.stop(s)
-                    await s.send(type="idle")
+                    self.stop(s)  # intet svar: skærmen læser "idle" som farvel og ville holde op med at lytte videre
                 elif k == "answer":
                     s.job = self.bg(self.answer(s, str(m.get("id")), bool(m.get("ok"))))
         finally:
