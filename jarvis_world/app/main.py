@@ -75,7 +75,7 @@ ha.on_command = on_ha_command
 
 @asynccontextmanager
 async def lifespan(_):
-    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(mqtt.run())]
+    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(mqtt.run()), asyncio.create_task(core.watch.run())]
     yield
     for t in tasks:
         t.cancel()

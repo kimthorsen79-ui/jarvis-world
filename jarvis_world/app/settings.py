@@ -37,6 +37,8 @@ DEFAULTS = {
     "work_calendars": [],
     "own_calendar": "",
     "shared_calendar": "",
+    "mail_watch": False,
+    "notify_entity": "",
     "todo_lists": [],
     "weather_entity": "",
     "scenes": [],

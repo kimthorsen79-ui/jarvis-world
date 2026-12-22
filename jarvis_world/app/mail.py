@@ -67,6 +67,7 @@ class Mail:
         self.box: dict[str, dict] = {}
         self.walked: set[str] = set()
         self.jobs: set[asyncio.Task] = set()
+        self.finds = lambda: []  # aftaler og frister, vagten har fundet
         self.cache: tuple | None = None  # (mailene, resuméet), så samme indbakke ikke sendes til AI to gange
         try:
             self.last = {str(k): int(v) for k, v in json.loads(path.read_text("utf-8")).items()}
@@ -154,7 +155,7 @@ class Mail:
     def view(self, **more) -> dict:
         pub = [{k: v for k, v in m.items() if k not in ("text", "n")} for m in self.all()]
         return {"connected": self.connected(), "mails": pub, "parcels": [m for m in pub if CARRIERS.search(m["from"] + " " + m["subject"])],
-                "bills": [m for m in pub if BILLS.search(m["subject"])], **more}
+                "bills": [m for m in pub if BILLS.search(m["subject"])], "finds": self.finds(), **more}
 
     def say(self, tab: str = "mail") -> str:
         if not self.connected():

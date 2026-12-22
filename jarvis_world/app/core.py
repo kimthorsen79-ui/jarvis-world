@@ -17,8 +17,10 @@ from fastapi import WebSocket
 from . import agenda, settings
 from .cache import SourceError
 from .commands import STARTED, parse, without_name
-from .data import TZ, Data, clock, listed, now
+from .data import TZ, Data, clock, day_name, listed, now
 from .mail import WORD as MAIL_WORD
+from .watch import ASK as NEWS_ASK
+from .watch import GO, MORE, Watch
 
 log = logging.getLogger("jwc.core")
 MAIL = ("mail", "pakker", "regninger")
@@ -107,6 +109,8 @@ class Core:
         self.jobs: set[asyncio.Task] = set()
         self.usage_file, self.ok_file = settings.DATA_DIR / "usage.json", settings.DATA_DIR / "approved.json"
         self.usage, self.approved = self._load(self.usage_file, {}), set(self._load(self.ok_file, []))
+        self.clock = now
+        self.watch = Watch(self, settings.DATA_DIR / "watch.json")
 
     @staticmethod
     def _load(path, default):
@@ -216,6 +220,9 @@ class Core:
                     s.real = m["real"] if m.get("real") in KINDS else None
                     s.name, s.view = str(m.get("name") or s.kind)[:40], str(m.get("view") or "")[:20] or None
                     await self.roster()
+                    await s.send(type="finds", n=len(self.watch.open()) if self.private(s) else 0)
+                elif k == "find":
+                    s.job = self.bg(self.take(s, str(m.get("id"))[:200], bool(m.get("ok"))))
                 elif k == "ask":
                     self.stop(s)
                     s.job = self.bg(self.guard(s, str(m.get("text") or "")[:600], bool(m.get("voice", True))))
@@ -278,8 +285,19 @@ class Core:
             return await self.run_scene(s, scene)
         if await self.music_cmd(s, t) or await self.add_item(s, t, text):
             return
+        if self.o["mail_watch"] and GO.match(t):
+            return await self.walk(s)
         if await self.event_cmd(s, t, text):
             return
+        m = MORE.match(t)
+        line = await self.watch.more(m["n"]) if m else ""
+        if line:
+            return await s.send(type="say", text=line)
+        if NEWS_ASK.search(t) and self.o["ai_task_entity"]:
+            await s.send(type="state", state="henter", ai="Claude")
+            data, line = await self.watch.headlines()
+            await self.cast(to, type="show", view="nyheder", data=data, text="", origin="")
+            return await s.send(type="say", text=line)
         job = self.data.mail.intent(t)
         if job and await self.mail_job(s, to, job, t, text):
             return
@@ -408,16 +426,21 @@ class Core:
                 return None
 
         async def news():
-            data, line = await self.view("nyheder", "danske nyheder")
-            return data, line
+            return await self.watch.headlines() if self.o["ai_task_entity"] else await self.view("nyheder", "danske nyheder")
+
+        async def plan():
+            data, line = await self.view("kalender", own=own)
+            return data, " ".join(x for x in (line, self.clashes(data, today), self.deadlines(data, today) if own else "") if x)
 
         async def tomorrow():
             c = await d.calendar(7, own=own)
             return {**c, "focus": 1}, d.say_day(c, today + timedelta(days=1))
         async def post():
             r = await asyncio.wait_for(d.mail.summary(self.write, f"{now():%A %d.%m.%Y}"), 20)
-            return d.mail.view(tab="mail", top=r["top"]), r["text"]
-        jobs = {"morgen": [("vejr", lambda: self.view("vejr")), ("kalender", lambda: self.view("kalender", own=own)), ("opgaver", lambda: self.view("opgaver")),
+            n = len(self.watch.open())
+            more = f' Jeg har fundet {"en aftale eller frist" if n == 1 else f"{n} aftaler og frister"} i dine mails. Sig: vis forslag.' if n else ""
+            return d.mail.view(tab="mail", top=r["top"]), r["text"] + more
+        jobs = {"morgen": [("vejr", lambda: self.view("vejr")), ("kalender", plan), ("opgaver", lambda: self.view("opgaver")),
                            ("mail", post), ("energi", lambda: self.view("energi")), ("nyheder", news)],
                 "aften": [("nyheder", news), ("kalender", tomorrow), ("vejr", lambda: self.view("vejr", "i morgen")), ("hus", lambda: self.view("hus"))]}[kind]
         if not d.mail.connected() or not any(self.private(x) for x in to):
@@ -444,7 +467,9 @@ class Core:
             return "musik"
         if LIST_ADD.match(t):
             return "opgaver"
-        if agenda.wants(t, now().date()):
+        if NEWS_ASK.search(t) or MORE.match(t):
+            return "nyheder"
+        if agenda.wants(t, now().date()) or (self.o["mail_watch"] and GO.match(t)):
             return "kalender"
         if self.data.mail.connected() and self.data.mail.intent(t):
             return "mail"
@@ -488,6 +513,11 @@ class Core:
         await s.send(type="approved", id=i)
         if not p or p["screen"] != s.id or time.time() - p["t"] > 90:
             return await s.send(type="say", text="Den forespørgsel er udløbet. Sig det igen.")
+        if p.get("find"):
+            if ok:
+                return await self.create_event(s, p)
+            self.watch.close(p["find"])
+            return await self.walk(s, "Så lader jeg den ligge.")
         if not ok:
             return await s.send(type="say", text="Forstået. Jeg gør ingenting.")
         if p["kind"] == "event":
@@ -539,10 +569,15 @@ class Core:
             await s.send(type="say", text="Hvad skal aftalen hedde? Sig det hele igen, for eksempel: sæt tandlæge på torsdag klokken 14." if not p["title"]
                          else f"Hvilken dag skal {p['title']} stå? Sig det hele igen med dag og klokkeslæt.")
             return True
-        a, b = agenda.span(p, TZ)
-        if b <= now():
+        if agenda.span(p, TZ)[1] <= now():
             await s.send(type="say", text="Det tidspunkt er allerede gået. Sig aftalen igen med en ny dag eller tid.")
             return True
+        await self.offer(s, p, where, note)
+        return True
+
+    async def offer(self, s: Screen, p: dict, where: str, note: str = "", lead: str = ""):
+        """Læser aftalen op med overlap og venter på et ja."""
+        a, b = agenda.span(p, TZ)
         clash = ""
         if p["start"] is not None:
             try:
@@ -553,10 +588,49 @@ class Core:
             except FAILS as err:
                 log.info("Overlap: %s", err)
                 clash = "Jeg kunne ikke se, om du har andet på det tidspunkt."
-        name = "fælleskalenderen" if where != own else "din kalender"
+        name = "fælleskalenderen" if where != self.o["own_calendar"] else "din kalender"
         title, about = f"Skal jeg sætte {p['title']} i {name} {agenda.say_when(p)}?", f"{note} {clash}".strip()
-        await self.propose(s, {"kind": "event", "entity": where, "event": p, "name": name}, title, about, "Intet bliver oprettet, før du siger ja.", f"{about} {title}".strip())
-        return True
+        await self.propose(s, {"kind": "event", "entity": where, "event": p, "name": name, "find": p.get("id")}, title, about, "Intet bliver oprettet, før du siger ja.", f"{lead} {about} {title}".strip())
+
+    # ---------- Forslag fra mails ----------
+    async def take(self, s: Screen, key: str, ok: bool):
+        """Et tryk på et forslag i mailvisningen: gå videre til godkendelse, eller skjul det."""
+        f = self.watch.finds.get(key)
+        if not f or not self.private(s):
+            return await s.send(type="say", text="Det forslag findes ikke længere." if self.private(s) else NO_MAIL)
+        if ok:
+            return await self.propose_find(s, f)
+        self.watch.close(key)
+        await self.watch.push()
+        await s.send(type="show", view="mail", data=self.data.mail.view(tab="mail"), text="")
+
+    async def propose_find(self, s: Screen, f: dict, lead: str = ""):
+        own = self.o["own_calendar"]
+        if self.ha.states.get(own, {}).get("state") in (None, "unavailable"):
+            return await s.send(type="say", text="Din egen kalender svarer ikke lige nu.")
+        await self.offer(s, f, own, f'Fra mailen "{f["subject"]}": {f["why"].rstrip(".")}.', lead)
+
+    async def walk(self, s: Screen, lead: str = ""):
+        """Tager forslagene ét ad gangen. Hvert enkelt skal godkendes."""
+        if not self.private(s):
+            return await s.send(type="say", text=NO_MAIL)
+        await self.watch.push()
+        left = self.watch.open()
+        if left:
+            return await self.propose_find(s, left[0], lead)
+        await s.send(type="say", text=(lead + " Der er ikke flere forslag.") if lead else "Jeg har ikke fundet nye aftaler eller frister i dine mails.")
+
+    def clashes(self, c: dict, d) -> str:
+        """Aftaler, der overlapper hinanden den dag."""
+        ev = [(datetime.fromisoformat(e["start"]), datetime.fromisoformat(e["end"]), e["title"]) for e in self.data.on_day(c, d) if not e["all_day"]] if c["connected"] else []
+        hit = next(((x, y) for i, x in enumerate(ev) for y in ev[i + 1:] if y[0] < x[1] and x[0] < y[1]), None)
+        return f"Bemærk, at {hit[0][2]} og {hit[1][2]} overlapper." if hit else ""
+
+    def deadlines(self, c: dict, today) -> str:
+        """Frister i kalenderen de næste tre dage."""
+        hit = [(datetime.fromisoformat(e["start"]).date(), e["title"]) for e in c["events"] if re.search(r"\b(frist|betal\w*|forfald\w*|deadline|senest)\b", e["title"], re.I)] if c["connected"] else []
+        hit = [f"{t} {day_name(x)}" for x, t in hit if 0 < (x - today).days <= 3]
+        return "Husk " + listed(hit[:3]) + "." if hit else ""
 
     async def create_event(self, s: Screen, p: dict):
         e = p["event"]
@@ -564,7 +638,7 @@ class Core:
         when = {"start_date": a.date().isoformat(), "end_date": b.date().isoformat()} if e["start"] is None else {"start_date_time": a.isoformat(), "end_date_time": b.isoformat()}
         await s.send(type="state", state="udfører", task="kalender")
         try:
-            await self.ha.service("calendar", "create_event", {"summary": e["title"], **when}, {"entity_id": p["entity"]})
+            await self.ha.service("calendar", "create_event", {"summary": e["title"], **({"location": e["place"]} if e.get("place") else {}), **when}, {"entity_id": p["entity"]})
         except TimeoutError:
             return await s.send(type="error", text="Google svarede ikke i tide. Se i kalenderen, om aftalen kom med, før du prøver igen.")
         except FAILS as err:
@@ -574,6 +648,11 @@ class Core:
             await s.send(type="show", view="kalender", data=data, text="")
         except FAILS as err:
             log.info("Visning efter ny aftale: %s", err)
+        if p.get("find"):
+            self.watch.close(p["find"])
+            await self.watch.push()
+            if self.watch.open():
+                return await self.walk(s, f"{e['title']} står nu i {p['name']}. Næste.")
         await s.send(type="say", text=f"{e['title']} står nu i {p['name']} {agenda.say_when(e)}.", done=True)
 
     async def music_cmd(self, s: Screen, t: str) -> bool:

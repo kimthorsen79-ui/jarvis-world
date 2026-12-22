@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { api, ask, mine, open, post, send, show } from './control';
+import { api, ask, find, mine, open, post, send, show } from './control';
 import { get } from './store';
 const N = (v: number | null | undefined, d = 0) => (v == null ? '–' : v.toLocaleString('da-DK', { minimumFractionDigits: d, maximumFractionDigits: d }));
 const T = (s: string | number) => new Date(s).toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' }).replace(':', '.');
@@ -73,7 +73,7 @@ function Sikkerhed({ d }: { d: any }) {
     <h3>Egne kameraer <button className="link" onClick={() => setAt(Date.now())}>Opdatér billeder</button></h3><div className="kam">{d.cameras.map((c: any) => <figure key={c.id}><img src={`api/camera/${c.id}?t=${at}`} alt={`Seneste billede fra ${c.name}`} loading="lazy" onError={(e) => { e.currentTarget.closest('figure')!.className = 'tom'; }} /><figcaption>{c.name}</figcaption></figure>)}</div>
     <footer>Billederne er kameraernes seneste gemte billede, ikke nødvendigvis live. Alarm og låse kan ikke styres herfra.</footer></div>;
 }
-const Nyheder = ({ d }: { d: any }) => <div className="nyt">{d.widened && <footer>Kun få nyheder det seneste døgn, så her er den seneste uge.</footer>}{d.items.map((n: any, i: number) => <a key={i} href={n.url} target="_blank" rel="noreferrer" style={css({ '--i': i })}><b>{n.title}</b><small>{n.source} · {T(n.t * 1000)}</small></a>)}<button className="link" onClick={() => show('verden')}>Se dem på jordkloden</button></div>;
+const Nyheder = ({ d }: { d: any }) => <div className="nyt">{d.top === 0 && <footer>Ingen store nyheder i dag. Her er de seneste.</footer>}{d.widened && <footer>Kun få nyheder det seneste døgn, så her er den seneste uge.</footer>}{d.items.map((n: any, i: number) => <a key={i} href={n.url} target="_blank" rel="noreferrer" style={css({ '--i': i })} className={i < (d.top ?? 0) ? 'top' : ''}><b>{n.title}</b><small>{n.source} · {T(n.t * 1000)}</small></a>)}<button className="link" onClick={() => show('verden')}>Se dem på jordkloden</button></div>;
 function Musik({ d }: { d: any }) {
   const [, tick] = useState(0); useEffect(() => { const i = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(i); }, []);
   const [err, setErr] = useState(''), act = async (e: string, v: string) => { try { await post('tap', { kind: 'music', entity: e, value: v }); setErr(''); setTimeout(() => get().view === 'musik' && void open('musik'), 900); } catch (x) { setErr((x as Error).message); } };
@@ -104,9 +104,9 @@ function Mail({ d }: { d: any }) {
   const key = d.tab === 'pakker' ? 'parcels' : d.tab === 'regninger' ? 'bills' : 'mails', why = new Map<string, string>((d.top ?? []).map((x: any) => [x.uid, x.why])), up = [...why.keys(), ...(d.focus ?? [])];
   if (!d.connected) return <Off what={d.tab === 'pakker' ? 'Pakkesporing' : d.tab === 'regninger' ? 'Regninger' : 'Mail'} how="Tilføj integrationen IMAP under Enheder og tjenester i Home Assistant med en app-adgangskode til din mail. Så vises mails, pakker og regninger her. JARVIS kan læse, men aldrig sende." />;
   const list = [...d[key]].sort((a: any, b: any) => (up.indexOf(a.uid) + 1 || 99) - (up.indexOf(b.uid) + 1 || 99));
-  return <div className="mail">{key === 'mails' && !d.top && !!list.length && <button className="sum" onClick={() => ask('Opsummer mine mails')}>Opsummer det vigtigste</button>}
+  return <div className="mail">{key === 'mails' && d.finds?.length > 0 && <section className="fund"><h3>Fundet i dine mails</h3>{d.finds.map((f: any) => <div key={f.id}><b>{f.title}</b><p>{f.when}{f.place ? ` · ${f.place}` : ''}</p><small>{f.why} · {f.from}</small><nav><button onClick={() => find(f.id, true)}>Sæt i kalenderen</button><button className="link" onClick={() => find(f.id, false)}>Skjul</button></nav></div>)}</section>}{key === 'mails' && !d.top && !!list.length && <button className="sum" onClick={() => ask('Opsummer mine mails')}>Opsummer det vigtigste</button>}
     {list.map((m: any, i: number) => <Brev key={m.uid} m={m} i={Math.min(i, 12)} why={why.get(m.uid)} first={d.drafts?.[m.uid]} />)}{!list.length && <p className="note">Der er ingen mails at vise endnu.</p>}
-    <footer>Vises kun på pc og mobil. Teksten sendes til Claude, når du beder om et resumé, stiller et spørgsmål eller vil have et udkast, og til morgenbriefingen. JARVIS kan ikke sende mail.</footer></div>;
+    <footer>Vises kun på pc og mobil. Teksten sendes til Claude, når du beder om et resumé, stiller et spørgsmål eller vil have et udkast, til morgenbriefingen, og når nye mails gennemgås for aftaler. Reklamer sorteres fra først. JARVIS kan ikke sende mail.</footer></div>;
 }
 function Rejse({ d }: { d: any }) {
   if (!d.connected) return <Off what="Rejseplanen" how="Vælg et rejse-dashboard under appens indstillinger." />;

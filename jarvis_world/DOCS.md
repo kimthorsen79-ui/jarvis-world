@@ -91,3 +91,11 @@ JARVIS står ved siden af teksten, og øjnene viser, hvilken opgave han er i gan
 - `own_calendar`: din egen kalender. Den vises kun på pc og mobil, og det er her, nye aftaler havner. `shared_calendar`: en fælles kalender, Jarvis også må skrive i. Den kan stå tom.
 - Sig fx "Sæt tandlæge på torsdag klokken 14". Jarvis læser aftalen op, advarer om overlap og opretter den først, når du siger ja. Uden klokkeslæt gælder den hele dagen, og uden sluttid varer den en time.
 - Han kan ikke flytte eller slette aftaler. Reglerne for dato og tid står i `app/agenda.py` og bruger ingen AI.
+
+## Vagten (5.4.0)
+
+- `mail_watch`: nye mails gennemgås for aftaler og frister med AI-opgaven. Reklamer og nyhedsbreve sorteres fra først. Forslagene ligger øverst i mailvisningen, eller sig "Vis forslag". Hvert forslag skal godkendes, før det kommer i kalenderen.
+- `notify_entity`: din mobil, fx `notify.min_iphone`. Den skal høre til Home Assistants mobilapp. Højst 3 beskeder i døgnet, kun kl. 7-22.
+- "Dagens overskrifter" og morgenbriefingen giver højst tre vigtige nyheder. "Fortæl mere om den første" læser resuméet fra kilden.
+- JARVIS kan ikke sende mails. `ha.py` afviser alle tjenester, der kan, og IMAP må kun læse.
+- `/data/watch.json` rummer kun mailnumre, adresser på nyheder og tællere, aldrig mailindhold. Reglerne står i `app/watch.py`.

@@ -178,6 +178,10 @@ class HomeAssistant:
 
     async def service(self, domain: str, service: str, data: dict, target: dict | None = None,
                       response: bool = False, timeout: float = 60):
+        # Fast regel: JARVIS sender aldrig mail. Beskeder går kun til Home Assistants mobilapp, og IMAP må kun læse.
+        if domain in ("smtp", "google_mail") or (domain == "imap" and service != "fetch") or \
+                (domain == "notify" and (service != "send_message" or self.platform_of.get((target or {}).get("entity_id")) != "mobile_app")):
+            raise RuntimeError("JARVIS må ikke sende mail eller beskeder den vej")
         payload = {"domain": domain, "service": service, "service_data": data}
         if target:
             payload["target"] = target

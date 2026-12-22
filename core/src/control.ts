@@ -55,6 +55,7 @@ async function on(m: any) {
     case 'hello': sid = m.id; set({ alerts: m.alerts, mode: m.mode, usage: m.usage, user: m.user ?? '' }); break;
     case 'globe': globe = true; break;
     case 'dest': set({ dest: m.dest }); hooks.spin(m.dest.lon, m.dest.lat); clearTimeout(destT); destT = window.setTimeout(() => set({ dest: null }), 45000); break;
+    case 'finds': set({ finds: m.n }); break;
     case 'screens': set({ screens: m.screens }); break;
     case 'mode': set({ mode: m.mode }); break;
     case 'alerts': if (m.alerts.length > get().alerts.length) sfx.alert(); set({ alerts: m.alerts }); break;
@@ -152,4 +153,6 @@ export async function start(withMic: boolean) {
 }
 export const setKind = (k: Kind) => { save('kind', k); set({ kind: k }); if (k === 'tv') audio.micOff(); report(); };
 export const setVoice = (v: boolean) => { save('voice', v ? '1' : '0'); set({ voice: v }); if (!v) audio.hush(); };
+/** Et forslag fra en mail: gå videre til godkendelse, eller skjul det. */
+export const find = (id: string, ok: boolean) => { audio.hush(); audio.cancelRecord(); turn++; spoken = false; tell({ type: 'find', id, ok }); };
 export const answer = (ok: boolean) => { const a = get().approval; if (!a) return; audio.hush(); audio.cancelRecord(); turn++; set({ approval: null, phase: 'analyse' }); tell({ type: 'answer', id: a.id, ok }); };
