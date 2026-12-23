@@ -57,7 +57,7 @@ export class Mouse {
   constructor(canvas) { this.canvas = canvas; }
   send(e) {
     const c = this.canvas, r = c.getBoundingClientRect(), at = { clientX: r.left + e.x, clientY: r.top + e.y, bubbles: true, cancelable: true, view: window };
-    if (e.type === 'zoom') return void c.dispatchEvent(new WheelEvent('wheel', { ...at, deltaY: -e.amount * 3200, deltaMode: 0 }));
+    if (e.type === 'zoom') return void c.dispatchEvent(new WheelEvent('wheel', { ...at, deltaY: -e.amount * 1.2 * r.height, deltaMode: 0 }));
     const name = { grab: 'pointerdown', drag: 'pointermove', drop: 'pointerup' }[e.type], ID = 90210;
     // Kloden beder browseren fastholde pegeren. Det kan den ikke med en, der ikke findes, så netop den besked springes over.
     const own = ['setPointerCapture', 'releasePointerCapture'];
