@@ -14,5 +14,5 @@ async def main():
             if t and t[0] and i > 6: break
         print("klode klar", t, i * 2, "s"); await pg.wait_for_timeout(5000); await pg.screenshot(path="/home/claude/shots/world.jpg", type="jpeg", timeout=120000)
         print("kernen siger:", await pg.inner_text(".talk")); print("404:", bad[:5])
-        await pg.click("text=Tilbage til kernen"); await pg.wait_for_timeout(600); print("tilbage:", await pg.evaluate("document.querySelector('.app').className")); await b.close()
+        await pg.click("text=Tilbage til JARVIS"); await pg.wait_for_timeout(600); print("tilbage:", await pg.evaluate("document.querySelector('.app').className")); await b.close()
 asyncio.run(main())

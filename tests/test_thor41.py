@@ -303,3 +303,36 @@ def test_calendar_error_is_never_an_empty_day(w):
 def test_speech(text, want):
     from app.speech import spoken
     assert spoken(text) == want
+
+
+# ---------- Fundet ved gennemgang ----------
+@pytest.mark.parametrize("x,want", [
+    ("at vende stegen om 20 minutter", "i dag klokken 9.20"), ("at hente børn om to timer", "i dag klokken 11"), ("at ringe om en halv time", "i dag klokken 9.30"), ("at ringe om et kvarter", "i dag klokken 9.15"),
+    ("at ringe i aften klokken 8", "i dag klokken 20"), ("at ringe i eftermiddag klokken 3", "i dag klokken 15"), ("at ringe i nat klokken 2", "i morgen klokken 2"), ("at ringe i morgen aften klokken 9", "i morgen klokken 21"),
+    ("at ringe i morgen tidlig klokken 6", "i morgen klokken 6"), ("at ringe fredag aften klokken 8", "fredag klokken 20"), ("at tage medicin hver aften klokken 9", "hver dag klokken 21"),
+    ("at ringe hver mandag og onsdag klokken 9", "hver mandag og onsdag klokken 9")])
+def test_when_is_understood(x, want):
+    from app import reminders as R
+    p = R.parse(x, MON.replace(hour=9, minute=0, second=0, microsecond=0)); assert R.when(p["rule"], MON.date()) == want and p["title"].split()[0] == "at" and len(p["title"].split()) <= 3, p
+@pytest.mark.parametrize("x", ["at ringe i weekenden klokken 9", "at ringe hver anden dag klokken 9", "at ringe hver måned klokken 9", "at ringe mandag og onsdag klokken 9", "at ringe hver time", "at ringe klokken 9 alle hverdage undtagen fredag"])
+def test_unclear_repeat_asks_instead_of_guessing(w, x):
+    said = go(w.say(w.screen(), "Mind mig om " + x)); assert "ikke holde præcist" in said[-1] and w.core.rem.all() == []
+@pytest.mark.parametrize("word", ["ja", "Udsæt 10 minutter"])
+def test_card_leaves_every_screen(w, word):
+    async def run():
+        a, b = w.screen(), w.screen(); await w.say(a, "Mind mig om at ringe i dag klokken 10"); w.t = MON.replace(hour=10, minute=0, second=5); await w.core.rem_tick()
+        assert len(w.core.pending) == 2; b.sock.out.clear(); await w.say(a, word); return w.core.pending, [m["type"] for m in b.sock.out]
+    left, out = go(run()); assert not left and out == ["approved"], (left, out)
+def test_do_not_disturb_holds_phone_messages(w):
+    async def run():
+        s = w.screen(); await w.say(s, "Forstyr mig ikke den næste time"); wa = w.core.watch; wa.o = {**wa.o, "notify_entity": "notify.mobil"}; w.ha.platform_of = {"notify.mobil": "mobile_app"}; wa.tell("x", "T", "tekst")
+        w.t = MON + timedelta(minutes=30); await wa.send(); held = len(wa.queue), len(w.ha.made("send_message")); w.t = MON + timedelta(minutes=61); await wa.send(); return held, len(wa.queue), len(w.ha.made("send_message"))
+    assert go(run()) == ((1, 0), 0, 1)
+def test_unknown_event_is_not_blindly_repeated_while_calendar_is_down(w):
+    async def none(p): return None
+    async def run():
+        s = w.screen(); w.core.stands = none; w.ha.lose = True
+        await w.say(s, "Sæt tandlæge på fredag klokken 14"); key = next(iter(w.core.pending.values())); e = key["event"]
+        from app import agenda; from app.core import TZ as Z
+        w.core.doubt.add((key["entity"], e["title"].casefold(), agenda.span(e, Z)[0].isoformat())); said = await w.say(s, "ja"); return said, w.ha.made()
+    said, made = go(run()); assert "ikke prøvet igen" in said[-1] and not made

@@ -168,7 +168,12 @@ NUM = agenda.NUM
 NEW = re.compile(r"^(?:kan du |vil du |husk at )?(?:mind mig|påmind mig|husk mig)(?: lige)? (?:om|på)\s+(?P<x>.+)$", re.I)
 MANY = re.compile(rf"\b(?:klokken|kl\.?)\s*(?P<l>{NUM}(?:[.:][0-5]\d)?(?:\s*,\s*{NUM}(?:[.:][0-5]\d)?)*\s*(?:,|og)\s*{NUM}(?:[.:][0-5]\d)?)(?![\w.:]*\d)", re.I)
 REPEAT = [("hverdage", re.compile(r"\b(?:alle|på|hver)?\s*hverdage?\b", re.I), [0, 1, 2, 3, 4]), ("hver dag", re.compile(r"\b(?:hver dag|dagligt|alle dage)\b", re.I), list(range(7))), ("weekender", re.compile(r"\b(?:i |alle )?weekender(?:ne)?\b", re.I), [5, 6])]
-WEEKLY = re.compile(rf"\b(?:hver|alle)\s+(?P<d>{'|'.join(DAYS)})e?\b", re.I)
+DAY = f"(?:{'|'.join(DAYS)})"
+WEEKLY = re.compile(rf"\b(?:hver|alle)\s+(?P<d>{DAY}e?(?:(?:\s*,\s*|\s+og\s+)(?:hver )?{DAY}e?)*)\b", re.I)
+# Gentagelser og dage, der ikke kan holdes præcist. Så spørger JARVIS i stedet for at gætte.
+UNSURE = re.compile(rf"\bhver(?:t)? (?:anden|andet|tredje|fjerde|måned|uge|år|time|kvarter|halve)\b|\bundtagen\b|\bmåneden\b|\bi weekenden\b|{DAY}(?:\s*,\s*|\s+og\s+){DAY}|\bhver\b", re.I)
+SOON = re.compile(rf"\bom (?:(?P<half>en halv time)|(?P<q>et kvarter)|(?P<oneh>halvanden time)|(?P<n>{NUM}|\d{{1,3}}) (?P<u>minutter|minut|min|timer?|time)(?P<plus> og en halv)?)\b", re.I)
+PART = re.compile(rf"(?P<day>\bi\s+morgen\s+|\bi\s+|\b{DAY}\s+)(?P<p>tidlig|formiddag|eftermiddag|aften|nat)\b", re.I)
 FIX = re.compile(r"^(?:nej|nå nej|hov|ikke det)[\s,]+(?!tak\b)(?P<x>.+)$|^(?P<y>.+?)\s+i stedet(?: for.*)?$|^(?:ret|flyt|lav|skift|udsæt) (?:den|det|aftalen|påmindelsen)(?: om)? til (?P<z>.+)$", re.I)
 ABOUT = r"(?:min |den |alle mine )?påmindelse(?:n|r|rne)?(?: om (?:at )?(?P<w>.+?))?"
 MOVE = re.compile(rf"^(?:flyt|ret|ændr|skift) {ABOUT} til (?P<to>.+)$", re.I)
@@ -176,7 +181,7 @@ DROP = re.compile(rf"^(?:slet|fjern|stop|annuller|aflys) {ABOUT}$", re.I)
 PAUSE = re.compile(rf"^(?:sæt {ABOUT} på pause|pause {ABOUT.replace('<w>', '<w2>')})$", re.I)
 RESUME = re.compile(rf"^(?:genoptag|genaktiver|start) {ABOUT}(?: igen)?$", re.I)
 LIST = re.compile(r"^(?:hvilke påmindelser|hvad er mine påmindelser|vis (?:mig )?(?:mine )?påmindelser|har jeg (?:nogen )?påmindelser|mine påmindelser)", re.I)
-SNOOZE = re.compile(rf"^(?:udsæt|snooze|vent)(?: den| det| påmindelsen)?(?: (?:i|med))? ?(?:(?P<n>{NUM}|\d{{1,3}}) (?P<u>minutter|minut|min|timer?|time)|til (?P<at>.+))$", re.I)
+SNOOZE = re.compile(rf"^(?:udsæt|snooze|vent)(?: den| det| påmindelsen)?(?: (?:i|med))?(?: |$)(?:(?P<n>{NUM}|\d{{1,3}}) (?P<u>minutter|minut|min|timer?|time|kvarter)|til (?P<at>.+))$", re.I)
 SPEAK = re.compile(r"^(?:du må (?:gerne )?tale(?: igen)?|slå (?:forstyr ikke|stilletilstand) fra|aktiv tilstand)$", re.I)
 HUSH = re.compile(r"^(?:vær stille|slå stilletilstand til|kun skærm(?: og telefon)?)$", re.I)
 DND = re.compile(rf"^(?:forstyr mig ikke|forstyr ikke)(?: (?:(?:i )?(?:den|de) næste (?:(?P<n>{NUM}|\d{{1,3}}) )?|i (?P<n2>{NUM}|\d{{1,3}}) )(?P<u>time|timer|minutter|min)| før (?P<at>.+)| indtil (?P<at2>.+))?$", re.I)
@@ -184,7 +189,7 @@ DND = re.compile(rf"^(?:forstyr mig ikke|forstyr ikke)(?: (?:(?:i )?(?:den|de) n
 
 def amount(n: str | None, u: str) -> int:
     k = 1 if not n else int(n) if n.isdigit() else agenda.WORDS[n.lower()]
-    return k * (3600 if u.startswith("time") else 60)
+    return k * (3600 if u.startswith("time") else 900 if u == "kvarter" else 60)
 
 
 def _one(x: str) -> int | None:
@@ -192,9 +197,34 @@ def _one(x: str) -> int | None:
     return agenda.minutes(m.groupdict(), 1, None) if m else None
 
 
+def part_of(x: str) -> tuple[str, str]:
+    """Tager "i aften", "i morgen tidlig" og lignende ud. Dagen bliver stående i sætningen."""
+    m = PART.search(x)
+    if not m:
+        return x, ""
+    day = m["day"] if len(m["day"].split()) > 1 or m["day"].strip().lower() != "i" else "i dag "
+    return x[:m.start()] + day + x[m.end():], m["p"].lower()
+
+
+def shift(t: int, part: str) -> int:
+    """agenda lægger 12 timer til klokken 1-6. Er det nat eller tidlig morgen, trækkes de fra igen."""
+    if part in ("nat", "tidlig", "formiddag") and 780 <= t < 1140:
+        return t - 720
+    return t + 720 if part in ("eftermiddag", "aften") and t < 720 or part == "nat" and 480 <= t < 720 else t
+
+
 def parse(x: str, now: datetime) -> dict:
-    """{"title", "rule"}, og "missing": "tid" eller "titel", når noget mangler."""
+    """{"title", "rule"}, og "missing": "tid", "titel" eller "uklar", når noget mangler."""
     x = re.sub(r"[!?]+", "", x).strip().rstrip(".")
+    m = SOON.search(x)
+    if m:
+        k = 1800 if m["half"] else 900 if m["q"] else 5400 if m["oneh"] else amount(m["n"], m["u"].lower()) + (1800 if m["plus"] else 0)
+        at, title = datetime.fromtimestamp(now.timestamp() + k + 59, TZ), " ".join((x[:m.start()] + " " + x[m.end():]).split())
+        if not title or title == "at":
+            return {"title": "", "missing": "titel"}
+        return {"title": title[:1].lower() + title[1:], "rule": {"days": [], "date": at.date().isoformat(), "times": [at.hour * 60 + at.minute]}}
+    m = re.search(r"\bhver (morgen|formiddag|eftermiddag|aften|nat)\b", x, re.I)
+    x, part = (x[:m.start()] + "hver dag" + x[m.end():], {"morgen": "tidlig"}.get(m[1].lower(), m[1].lower())) if m else part_of(x)
     days = None
     for _, rx, d in REPEAT:
         if rx.search(x):
@@ -202,7 +232,9 @@ def parse(x: str, now: datetime) -> dict:
             break
     m = WEEKLY.search(x) if days is None else None
     if m:
-        days, x = [DAYS.index(m["d"].lower())], x[:m.start()] + " " + x[m.end():]
+        days, x = sorted({DAYS.index(d.lower()) for d in re.findall(DAY, m["d"], re.I)}), x[:m.start()] + " " + x[m.end():]
+    if UNSURE.search(x):
+        return {"title": "", "missing": "uklar"}
     times = None
     m = MANY.search(x)
     if m:
@@ -219,22 +251,28 @@ def parse(x: str, now: datetime) -> dict:
         return {"title": title, "missing": "tid"}
     if not title or title == "at ":
         return {"title": "", "missing": "titel"}
-    times = sorted(set(times))
+    times = sorted({shift(t, part) for t in times})
     if days is not None:
         return {"title": title, "rule": {"days": days, "times": times}}
-    day = p["day"] or (now.date() if stamp(now.date(), times[0]) > now.timestamp() else now.date() + timedelta(days=1))
+    day = p["day"]
+    if part == "nat" and day == now.date() and times[0] < 360 and stamp(day, times[0]) <= now.timestamp():
+        day += timedelta(days=1)
+    day = day or (now.date() if stamp(now.date(), times[0]) > now.timestamp() else now.date() + timedelta(days=1))
     return {"title": title, "rule": {"days": [], "date": day.isoformat(), "times": times}}
 
 
 def amend(rule: dict, x: str, now: datetime) -> dict | None:
     """Retter dag, klokkeslæt eller begge dele. Det, der ikke nævnes, bliver stående. None: der er ingen tid i sætningen."""
+    x, part = part_of(x)
+    if UNSURE.search(x):
+        return None
     x = "sæt " + re.sub(r"[!?,]+", " ", re.sub(r"\bi stedet(?: for.*)?\b", " ", x)).strip().rstrip(".")
     p = agenda.parse(x, now.date())
     if p["day"] is None and p["start"] is None or len(p["title"].split()) > 3:
         return None
     if p["start"] is not None and len(rule["times"]) > 1 or p["day"] and rule["days"]:
         return None  # uklart, hvilken af forekomsterne der menes
-    new = {**rule, "times": [p["start"]] if p["start"] is not None else rule["times"]}
+    new = {**rule, "times": [shift(p["start"], part)] if p["start"] is not None else rule["times"]}
     if p["day"]:
         new["date"] = p["day"].isoformat()
     return new
@@ -249,7 +287,7 @@ def when(rule: dict, today: date) -> str:
     clock = "klokken " + (t[0] if len(t) == 1 else ", ".join(t[:-1]) + " og " + t[-1])
     d = rule["days"]
     if d:
-        name = {5: "alle hverdage", 7: "hver dag"}.get(len(d)) or ("i weekender" if d == [5, 6] else f"hver {DAYS[d[0]]}")
+        name = {5: "alle hverdage", 7: "hver dag"}.get(len(d)) or ("i weekender" if d == [5, 6] else "hver " + " og ".join(DAYS[k] for k in d))
         return f"{name} {clock}"
     x = date.fromisoformat(rule["date"])
     n = (x - today).days

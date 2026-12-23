@@ -113,10 +113,10 @@ JARVIS står ved siden af teksten, og øjnene viser, hvilken opgave han er i gan
 ## Påmindelser, rettelser og stilhed (THOR 4.1)
 
 - `reminders`: slår JARVIS' egne påmindelser til. Er som standard slået fra. De ligger i `/data/reminders.db` (`app/reminders.py`).
-- Sig fx "Mind mig om at ringe fredag klokken 10", "Nej, torsdag i stedet", "Udsæt 10 minutter", "Hvilke påmindelser har jeg", "Sæt påmindelsen om parkeringsskiven på pause" eller "Slet påmindelsen om ...". Flere klokkeslæt i én sætning bliver én gruppe. "Alle hverdage" er mandag til fredag, også på helligdage.
+- Sig fx "Mind mig om at ringe fredag klokken 10", "Nej, torsdag i stedet", "Udsæt 10 minutter", "Hvilke påmindelser har jeg", "Sæt påmindelsen om parkeringsskiven på pause" eller "Slet påmindelsen om ...". Flere klokkeslæt i én sætning bliver én gruppe. "Alle hverdage" er mandag til fredag, også på helligdage. "Om 20 minutter", "i aften" og "hver mandag og onsdag" virker også. Kan en gentagelse ikke holdes præcist, siger JARVIS det i stedet for at gætte.
 - En påmindelse sendes højst én gang. Er det uklart, om den kom frem, sendes den ikke igen, men nævnes, når du spørger til dine påmindelser. Kommer den mere end en time for sent, udløber den.
 - Ved sommertid: 02.30 den nat, uret stilles frem, bliver til 03.30. Den nat, uret stilles tilbage, bruges det første 02.30.
-- "Vær stille" bruger kun skærm og telefon. "Forstyr mig ikke den næste time" viser kun på skærmen. "Du må gerne tale igen" slår begge fra. Valget overlever en genstart.
+- "Vær stille" bruger kun skærm og telefon. "Forstyr mig ikke den næste time" viser kun på skærmen og holder også mobilbeskeder om mails og nyheder tilbage. "Du må gerne tale igen" slår begge fra. Valget overlever en genstart.
 - `private_users`: Home Assistant-bruger-id'er, der må se privat indhold. De regnes som samme person. Er listen tom, gælder reglen om pc og mobil alene. Telefonen får kun påmindelser, når listen er udfyldt.
 - Før en aftale er godkendt, kan den rettes med "Nej, torsdag i stedet". Forsvinder svaret fra kalenderen, kontrollerer JARVIS den og prøver ikke igen.
 - `app/speech.py` skriver tal, beløb, enheder, datoer og klokkeslæt ud, før de læses op. Svar, som Claude streamer gennem Home Assistant, går uden om den.

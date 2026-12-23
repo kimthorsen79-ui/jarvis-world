@@ -572,6 +572,7 @@ class Core:
         if p["kind"] == "remind":
             if ok:
                 self.rem.ack(p["occ"], self.clock().timestamp())
+                await self.close_cards(p["occ"])
                 return await s.send(type="say", text="Godt.", brief=True)
             return await self.snooze(s, p["occ"], 600)
         if p.get("find"):
@@ -742,7 +743,10 @@ class Core:
         await s.send(type="state", state="udfører", task="kalender")
         key = (p["entity"], e["title"].casefold(), a.isoformat())
         try:
-            if await self.stands(p):
+            there = await self.stands(p)
+            if there is None and key in self.doubt:  # uvist fra sidst, og kalenderen kan ikke læses: prøv ikke i blinde
+                return await s.send(type="error", text=UNSURE)
+            if there:
                 self.doubt.discard(key)
                 return await s.send(type="say", text=f"{e['title']} står allerede i {p['name']} {agenda.say_when(e)}.")
             await self.ha.service("calendar", "create_event", {"summary": e["title"], **({"location": e["place"]} if e.get("place") else {}), **when}, {"entity_id": p["entity"]})
@@ -805,7 +809,7 @@ class Core:
         if new:
             p = R.parse(new["x"], now_)
             if p.get("missing"):
-                return await say("Hvornår skal jeg minde dig om det? Sig det hele igen med klokkeslæt." if p["missing"] == "tid" else "Hvad skal jeg minde dig om?")
+                return await say("Hvornår skal jeg minde dig om det? Sig det hele igen med klokkeslæt." if p["missing"] == "tid" else "Den gentagelse eller dag kan jeg ikke holde præcist. Sig en bestemt dag, bestemte ugedage, hverdage eller hver dag." if p["missing"] == "uklar" else "Hvad skal jeg minde dig om?")
             if p["rule"].get("date") and max(R.stamp(datetime.fromisoformat(p["rule"]["date"]).date(), x) for x in p["rule"]["times"]) <= ts:
                 return await say("Det tidspunkt er allerede gået. Sig det igen med en ny tid.")
             g, made = self.rem.add(me, p["title"], p["rule"], ts)
@@ -869,10 +873,18 @@ class Core:
     async def snooze(self, s: Screen, occ: str, seconds: float):
         until = self.clock().timestamp() + seconds
         ok = self.rem.snooze(self.owner(s), occ, until)
-        for i in [i for i, p in self.pending.items() if p.get("occ") == occ]:
-            del self.pending[i]
-            await s.send(type="approved", id=i)
+        await self.close_cards(occ)
         await s.send(type="say", text=f"Jeg minder dig om det igen klokken {datetime.fromtimestamp(until, TZ):%H.%M}." if ok else "Den påmindelse kan ikke udsættes længere.")
+
+    async def close_cards(self, occ: str):
+        """Er påmindelsen klaret på én skærm, forsvinder kortet også på de andre."""
+        for i in [i for i, p in self.pending.items() if p.get("occ") == occ]:
+            other = self.screens.get(self.pending.pop(i)["screen"])
+            if other:
+                try:
+                    await other.send(type="approved", id=i)
+                except Exception as err:
+                    log.info("Kort: %s", type(err).__name__)
 
     async def rem_tick(self):
         """Sender det, der er forfaldent. Skærmen går forud for telefonen, og en optaget skærm bliver ikke afbrudt."""

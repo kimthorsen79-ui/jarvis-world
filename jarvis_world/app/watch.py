@@ -257,6 +257,8 @@ class Watch:
         e = self.o["notify_entity"]
         self.today()
         self.queue = [q for q in self.queue if time.time() - q[0] < 14 * 3600]  # gammelt nyt er ikke en besked værd
+        if self.core.rem and self.core.rem.mode(self.core.clock().timestamp()) == "DO NOT DISTURB":
+            return  # beskederne venter i køen, til der må forstyrres igen
         while self.queue and DAY[0] <= self.core.clock().hour < DAY[1] and self.state["sent"] < NOTICES:
             if self.ha.platform_of.get(e) != "mobile_app":
                 log.warning("Beskeder sendes kun til Home Assistants mobilapp, ikke %s", e)
