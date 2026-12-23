@@ -16,7 +16,7 @@ from fastapi import WebSocket
 
 from . import agenda, settings
 from .cache import SourceError
-from .commands import STARTED, parse, without_name
+from .commands import STARTED, parse, steer, without_name
 from .data import TZ, Data, clock, day_name, listed, now
 from .mail import WORD as MAIL_WORD
 from .watch import ASK as NEWS_ASK
@@ -253,6 +253,11 @@ class Core:
             with_err = "Der skete en uventet fejl. Detaljerne står i appens log."
             await s.send(type="error", text=with_err)
 
+    def world_news(self, t: str) -> bool:
+        """Gælder sætningen kloden med de ti nyheder? Den går forud for overskrifterne, når rejsen er i gang."""
+        hit = steer(t)
+        return bool(hit) and (hit[0] == "nyhedsrejse" or (hit[0] == "nyhed" and bool(self.dispatch.tour[1]) and time.time() - self.dispatch.tour[0] < 3600))
+
     # ---------- Forstå ----------
     async def ask(self, s: Screen, raw: str, voice: bool):
         text = without_name(raw.strip())
@@ -289,11 +294,12 @@ class Core:
             return await self.walk(s)
         if await self.event_cmd(s, t, text):
             return
-        m = MORE.match(t)
+        tour = self.world_news(t)
+        m = None if tour else MORE.match(t)
         line = await self.watch.more(m["n"]) if m else ""
         if line:
             return await s.send(type="say", text=line)
-        if NEWS_ASK.search(t) and self.o["ai_task_entity"]:
+        if not tour and NEWS_ASK.search(t) and self.o["ai_task_entity"]:
             await s.send(type="state", state="henter", ai="Claude")
             data, line = await self.watch.headlines()
             await self.cast(to, type="show", view="nyheder", data=data, text="", origin="")
@@ -321,7 +327,7 @@ class Core:
             res = await self.dispatch.run(*hit, "kerne")
             # Nyhedsrejsen læser kloden selv op, mens den flyver.
             return await s.send(type="say", text=res["text"].replace(" Der er ingen skærm åben med World Command Center lige nu.", ""), ok=res["ok"],
-                                silent=hit[0] in ("nyhedsrejse", "nyhedssted", "nyheder30") and res["ok"])
+                                silent=hit[0] in ("nyhedsrejse", "nyhedssted", "nyheder30", "nyhed") and res["shown"])
         await self.ai(s, text, voice)
 
     async def view(self, view: str, t: str = "", own: bool = False) -> tuple[dict, str]:

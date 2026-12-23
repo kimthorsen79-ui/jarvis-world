@@ -146,8 +146,12 @@ function mount() {
   document.head.append(css); document.body.append(box);
   ui = { box, button: box.querySelector('button'), note: box.querySelector('p'), video: box.querySelector('video'), dots: [...box.querySelectorAll('i')] };
   ui.button.onclick = () => run ? stop() : void start();
-  // Knappen står lige efter JARVIS-knappen, som skifter bredde med sin tekst.
-  const place = () => { const j = document.querySelector('#jwc .jb'); ui.button.style.left = j && innerWidth > 820 ? `${j.getBoundingClientRect().right + 8}px` : ''; };
+  // I rent billede står knappen lige før "Alle lag". Ellers står den efter JARVIS-knappen. Begge skifter bredde.
+  const place = () => {
+    const j = document.querySelector('#jwc .jb'), top = document.querySelector('#jwc .brand')?.getBoundingClientRect(), st = ui.button.style;
+    st.left = top ? 'auto' : j && innerWidth > 820 ? `${j.getBoundingClientRect().right + 8}px` : '';
+    st.right = top ? `${innerWidth - top.left + 10}px` : ''; st.top = top ? `${top.top}px` : ''; st.bottom = top ? 'auto' : ''; st.minHeight = top ? `${top.height}px` : '';
+  };
   place(); setInterval(place, 1000); addEventListener('resize', place);
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); }); addEventListener('pagehide', () => stop());
   addEventListener('jwc-hands-off', () => stop());

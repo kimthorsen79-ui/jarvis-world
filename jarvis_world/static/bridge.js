@@ -9046,6 +9046,9 @@ var se = (e) => {
 	wake: le("wake", !1),
 	wakeState: "fra",
 	tour: null,
+	brief: null,
+	clean: !1,
+	tips: null,
 	jarvis: "klar",
 	heard: "",
 	reply: "",
@@ -9098,7 +9101,8 @@ async function Ce(e, t) {
 	for (; Se(e) && performance.now() < n;) await fe(100);
 }
 async function E() {
-	xe++, C.setState({ tour: null }), window.dispatchEvent(new Event("jwc-hush")), await T("control_cockpit", { action: "exit" }), await T("stop_tracking"), await T("move_camera", { motion: "stop" });
+	let had = C.getState().brief;
+	xe++, C.setState({ tour: null, brief: null }), window.dispatchEvent(new Event("jwc-hush")), had && await T("clear_annotations"), await T("control_cockpit", { action: "exit" }), await T("stop_tracking"), await T("move_camera", { motion: "stop" });
 }
 var D = 0, we = "afløst", Te = (e) => {
 	if (e !== D) throw Error(we);
@@ -9183,23 +9187,89 @@ async function tt(e) {
 		lon: 30
 	}, 95e5);
 }
-async function O(e, t, q = !1) {
-	let n = ++xe;
-	q ? C.setState({ panel: null }) : C.getState().open("nyheder"), await T("clear_annotations");
-	for (let [r, i] of e.entries()) {
-		if (!Se(n) || (C.setState({ tour: `Nyhed ${r + 1} af ${e.length}: ${i.title} · ${i.source}${i.t ? " · " + new Date(i.t * 1e3).toLocaleString("da-DK", q ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}` }), i.place && (await T("fly_to_location", {
-			latitude: i.place.lat,
-			longitude: i.place.lon,
-			rangeM: i.place.wide ? 18e5 : 9e4
-		}), await be([{
-			...i.place,
-			name: i.place.name
-		}], "amber").catch(() => null)), await Ce(n, 2500), !Se(n))) return;
-		let a = performance.now();
-		await t(`${i.title}. Kilde: ${i.source}.`), await Ce(n, Math.max(500, 6e3 - (performance.now() - a)));
+// Nyhedsrejsen: listen står i C.brief, så man kan springe frem og tilbage, mens den flyver.
+var short = (e, t) => e.length > t ? e.slice(0, t - 1).trimEnd() + "…" : e;
+async function pins(e) {
+	let t = /* @__PURE__ */ new Map();
+	for (let [n, r] of e.entries()) if (r.place) {
+		let e = `${r.place.lat},${r.place.lon}`, i = t.get(e) ?? { ...r.place, nr: [], tag: "" };
+		i.nr.push(n + 1), i.tag ||= r.tag || r.place.name, t.set(e, i);
 	}
-	Se(n) && C.setState({ tour: null });
+	await T("clear_annotations"), t.size && await be([...t.values()].map((e) => ({
+		lat: e.lat,
+		lon: e.lon,
+		name: `${e.nr.join(", ")} · ${short(e.nr.length > 1 ? e.name : e.tag, 28)}`
+	})), "amber").catch(() => null);
 }
+async function O(e, t, q = "Verden rundt", from = 0, full = !1) {
+	window.dispatchEvent(new Event("jwc-hush"));
+	let n = ++xe, same = C.getState().brief?.stories;
+	C.setState({
+		panel: null,
+		tour: q,
+		brief: { stories: e, title: q, i: from, playing: !0, full }
+	}), (!same || JSON.stringify(same.map((e) => e.url)) !== JSON.stringify(e.map((e) => e.url))) && await pins(e);
+	for (let r = from; r < e.length; r++) {
+		if (!Se(n)) return;
+		let i = e[r], all = full && r === from;
+		C.setState({
+			tour: `Nyhed ${r + 1} af ${e.length}: ${i.title}`,
+			brief: { ...C.getState().brief, i: r, full: all }
+		});
+		let a = performance.now();
+		if (i.place && await T("fly_to_location", {
+			latitude: Math.max(-80, i.place.lat - (innerWidth > 820 ? 0 : (i.place.wide ? 8 : 1.8) * (inCore ? 1.3 : 1))), // på telefonen dækker listen den nederste halvdel
+			longitude: i.place.lon,
+			rangeM: i.place.wide ? 32e5 : 7e5
+		}), await Ce(n, 1200), !Se(n)) return;
+		await t(`Nummer ${r + 1}. ${i.title.replace(/[.\s]+$/, "")}. ${all && i.text ? i.text : ""} Kilde: ${i.source}.`), await Ce(n, Math.max(700, (all ? 12e3 : 7e3) - (performance.now() - a)));
+	}
+	Se(n) && (C.setState({
+		tour: null,
+		brief: { ...C.getState().brief, i: e.length, playing: !1, full: !1 }
+	}), await T("zoom_to_globe"));
+}
+/** Næste, forrige, igen, i fuld længde og "nummer tre". Virker også, når rejsen er sat på pause. */
+function steerBrief(e, t) {
+	let n = C.getState().brief;
+	if (e.cmd === "nr" && e.stories) return void O(e.stories, t, n && n.stories.length === e.stories.length ? n.title : e.title, e.n - 1);
+	if (!n) return;
+	let r = n.stories.length - 1, i = {
+		naeste: n.i + 1,
+		forrige: n.i - 1,
+		igen: n.i > r ? 0 : n.i,
+		fuld: Math.min(n.i, r)
+	}[e.cmd];
+	if (i > r) return void board();
+	return void O(n.stories, t, n.title, Math.max(0, i), e.cmd === "fuld");
+}
+/** Overblikket: hele kloden med alle mærkater. */
+async function board() {
+	window.dispatchEvent(new Event("jwc-hush")), xe++;
+	let e = C.getState().brief;
+	e && (C.setState({ tour: null, brief: { ...e, i: e.stories.length, playing: !1, full: !1 } }), await T("zoom_to_globe"));
+}
+// Et afbrud (nyt "Hey Jarvis", mikrofon, stop) sætter rejsen på pause i stedet for at tale videre oven i.
+window.addEventListener("jwc-hush", () => {
+	let e = C.getState();
+	e.brief?.playing && (xe++, C.setState({ tour: null, brief: { ...e.brief, playing: !1 } }));
+});
+// Rent billede: originalens egen "clean view". Alt det gamle er der stadig under "Alle lag".
+var inCore = (() => {
+	try {
+		return window.parent !== window && !!window.parent.__JARVIS_CORE;
+	} catch {
+		return !1;
+	}
+})(), isClean = () => document.body.classList.contains("ui-clean-view");
+async function setClean(e) {
+	ue("clean", e), await me();
+	e || (clearInterval(he), he = 0, ge()); // originalens velkomst skal ikke dukke op bagefter
+	for (let t = 0; t < 40 && isClean() !== e; t++) document.querySelector(e ? "#clean-view-toggle" : "#clean-view-exit")?.click(), await fe(300);
+}
+new MutationObserver(() => {
+	isClean() !== C.getState().clean && C.setState({ clean: isClean() });
+}).observe(document.body, { attributes: !0, attributeFilter: ["class"] });
 async function nt() {
 	let e = ++xe, t = ve(), n = C.getState().privacy;
 	C.setState({
@@ -9288,6 +9358,7 @@ var rt = /* @__PURE__ */ new Set([
 	"nat",
 	"nyhedssted",
 	"nyheder30",
+	"nyhed",
 	"sted",
 	"fly",
 	"militaer",
@@ -9305,8 +9376,12 @@ async function it(e, t, n) {
 	![
 		"demo",
 		"nyhedsrejse",
+		"nyhed",
+		"forslag",
+		"besked",
 		"stop"
-	].includes(e) && r.tour && (xe++, C.setState({ tour: null }));
+	].includes(e) && r.tour && (window.dispatchEvent(new Event("jwc-hush")), xe++, C.setState({ tour: null }));
+	if (e === "forslag") return showTips(t.show);
 	if (e === "besked") return;
 	let a = ++D;
 	["zoom_ind", "zoom_ud", "natsyn", "termisk", "nat"].includes(e) || await setNight(!1).catch(() => null);
@@ -9372,12 +9447,13 @@ async function it(e, t, n) {
 		case "ferie": return r.open("rejse"), r.trip ? tt(r.trip) : null;
 		case "nyheder": return C.setState({ news: t.category ?? "verden" }), r.open("nyheder");
 		case "nyhedsrejse":
-			O(t.stories, n);
+			O(t.stories, n, t.title);
 			return;
+		case "nyhed": return steerBrief(t, n);
 		case "nyhedssted":
 		case "nyheder30":
 			if (await T("stop_tracking"), t.stories?.length) {
-				O(t.stories, n, !0);
+				O(t.stories, n, t.title);
 				return;
 			}
 			return t.spot && ye(t.spot, t.spot.wide ? 18e5 : 9e4);
@@ -9421,7 +9497,7 @@ async function st(e, t = !1) {
 		at = n.conversation_id ?? at, C.setState({
 			reply: n.text,
 			jarvis: n.ok ? "klar" : "fejl"
-		}), t && C.getState().voice && n.text && !["nyhedsrejse", "nyhedssted", "nyheder30"].includes(n.action) && await lt(n.text);
+		}), t && C.getState().voice && n.text && !(n.shown && ["nyhedsrejse", "nyhedssted", "nyheder30", "nyhed"].includes(n.action)) && await lt(n.text);
 	} catch (e) {
 		C.setState({
 			reply: e.message,
@@ -9429,11 +9505,15 @@ async function st(e, t = !1) {
 		});
 	}
 }
-var ct = null;
-window.addEventListener("jwc-hush", () => ct?.pause());
+var ct = null, hushed = 0;
+window.addEventListener("jwc-hush", () => {
+	hushed++, ct?.pause();
+});
 async function lt(e) {
+	let my = hushed;
 	if (C.getState().config?.tts) try {
 		let t = await (await ne("voice", JSON.stringify({ text: e.slice(0, 1500) }), "application/json")).blob();
+		if (my !== hushed) return;
 		ct?.pause();
 		let n = ct = new Audio(URL.createObjectURL(t));
 		C.setState({ jarvis: "taler" }), await new Promise((e) => {
@@ -9451,7 +9531,7 @@ async function ut() {
 var dt = null;
 async function ft() {
 	if (dt) return dt();
-	if (ct?.pause(), !navigator.mediaDevices?.getUserMedia) {
+	if (window.dispatchEvent(new Event("jwc-hush")), !navigator.mediaDevices?.getUserMedia) {
 		C.setState({
 			reply: "Mikrofonen virker kun over https, fx via Nabu Casa. Du kan skrive kommandoen i stedet.",
 			jarvis: "fejl"
@@ -9752,7 +9832,7 @@ var rn = {
 				className: "btns",
 				children: /* @__PURE__ */ k.jsx("button", {
 					onClick: () => void ot("nyhedsrejse"),
-					children: "Flyv til verdens nyheder"
+					children: "Flyv til verdens top 10"
 				})
 			}),
 			e.ai && !p && /* @__PURE__ */ k.jsx("div", {
@@ -10159,7 +10239,8 @@ var bn = [
 	["iss", "ISS"],
 	["militaer", "Militærfly"],
 	["vejr", "Vejr"],
-	["nyhedsrejse", "Verdensnyheder"],
+	["nyhedsrejse", "Top 10 nyheder"],
+	["forslag", "Hvad kan jeg sige?"],
 	["ferie", "Vores ferie"],
 	["natsyn", "Nattesyn"],
 	["termisk", "Termisk"],
@@ -10243,6 +10324,139 @@ function wn() {
 		}, t))
 	] });
 }
+// Forslag: alle sætninger forstås af appen selv og koster intet. Kun nyhederne bruger Claude, og højst én gang i timen.
+var TIPS = [
+	"Top 10 nyheder i verden",
+	"Tag mig til nummer tre",
+	"Vis nyheder fra Dubai",
+	"Hvad er der sket de seneste 30 dage?",
+	"Vis fly over New York",
+	"Vis militærfly",
+	"Følg det nærmeste fly",
+	"Sæt mig i cockpittet",
+	"Skift til nattesyn",
+	"Termisk kamera",
+	"Normalt billede",
+	"Flyv til Tokyo",
+	"Vis jordskælv",
+	"Hvor er rumstationen?",
+	"Vis Dubai om natten",
+	"Vis skibe ved Bornholm",
+	"Tilbage til Bornholm",
+	"Vis hele jorden"
+], h = (e, t, ...n) => _.createElement(e, t, ...n), ICON = {
+	nyheder: "M5 5h11v14H6a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1zM16 9h4v8a2 2 0 0 1-2 2M8 9h5M8 12h5M8 15h3",
+	forslag: "M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-.7.7-1 1.3-1 2H9c0-.7-.3-1.3-1-2z",
+	fly: "M12 3c1 0 1.500 1.200 1.500 3v3.500l7 4v2l-7-2V18l2 1.500V21L12 20l-3.500 1v-1.500l2-1.500v-4.500l-7 2v-2l7-4V6c0-1.800.5-3 1.500-3z",
+	iss: "M9.500 9.500l5 5M8 6l4 4-2 2-4-4zM14 12l4 4-2 2-4-4zM5 14a5 5 0 0 0 5 5M2.500 14A7.500 7.500 0 0 0 10 21.500",
+	menu: "M5 7h14M5 12h14M5 17h14",
+	mic: "M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4"
+}, icon = (e) => h("svg", {
+	viewBox: "0 0 24 24",
+	width: 20,
+	height: 20,
+	fill: "none",
+	stroke: "currentColor",
+	strokeWidth: 1.6,
+	strokeLinecap: "round",
+	strokeLinejoin: "round",
+	"aria-hidden": !0
+}, h("path", { d: ICON[e] }));
+function Brief({ b: e }) {
+	let t = e.stories, n = (e) => steerBrief({ cmd: e }, lt), r = [...new Map(t.map((e) => [e.source.replace(/ via Wikipedia$/, ""), e.url])).entries()], i = t[e.i], a = _.useRef(null);
+	return _.useEffect(() => {
+		a.current?.querySelector(".on")?.scrollIntoView({ block: "nearest" });
+	}, [e.i, e.full]), h("section", { className: "bp", "aria-label": "Nyheder" }, h("div", { className: "bh" }, h("span", null, e.title === "Seneste 30 dage" ? "BRIEFING · 30 DAGE" : "BRIEFING · I DAG"), h("em", null, e.playing ? `${e.i + 1} af ${t.length}` : i ? "På pause" : "Færdig")), h("h2", null, e.title), h("ol", { ref: a }, t.map((n, r) => h("li", {
+		key: n.url + r,
+		className: r === e.i ? "on" : ""
+	}, h("button", {
+		onClick: () => void O(t, lt, e.title, r),
+		title: n.title,
+		"aria-current": r === e.i ? "true" : void 0
+	}, h("i", null, r + 1), h("span", null, n.title)), r === e.i && h("div", { className: "more" }, e.full && n.text && h("p", null, n.text), h("small", null, [
+		n.place?.name,
+		n.source,
+		n.t && new Date(n.t * 1e3).toLocaleString("da-DK", { day: "numeric", month: "short" })
+	].filter(Boolean).join(" · "), " · ", h("a", {
+		href: n.url,
+		target: "_blank",
+		rel: "noreferrer"
+	}, "Læs artiklen"))))), h("li", { className: i ? "" : "on" }, h("button", { onClick: () => void board() }, h("i", null, "○"), h("span", null, "Overblikket")))), h("div", { className: "bb" }, h("button", {
+		className: "main",
+		onClick: () => n("igen")
+	}, "Afspil igen"), h("button", {
+		onClick: () => n("forrige"),
+		disabled: !e.i
+	}, "Tilbage"), h("button", {
+		onClick: () => n("naeste"),
+		disabled: !i
+	}, "Næste"), h("button", {
+		className: "end",
+		onClick: () => void E()
+	}, "Afslut")), h("button", {
+		className: "full",
+		onClick: () => n("fuld"),
+		disabled: !i
+	}, "Fortæl den i fuld længde"), h("p", { className: "hint" }, "Eller sig “tag mig til nummer tre”."), h("p", { className: "src" }, "Kilder: ", r.map(([e, t], n) => h(_.Fragment, { key: e }, n ? " · " : "", h("a", {
+		href: t,
+		target: "_blank",
+		rel: "noreferrer"
+	}, e)))));
+}
+function Tips() {
+	return h("section", { className: "bp tp", "aria-label": "Det kan du sige" }, h("div", { className: "bh" }, h("span", null, "DU KAN SIGE"), h("button", {
+		"aria-label": "Skjul sætningerne",
+		onClick: () => showTips(!1)
+	}, "✕")), h("ul", null, TIPS.map((e) => h("li", { key: e }, h("button", { onClick: () => void st(e) }, `“${e}”`)))));
+}
+var showTips = (e) => {
+	e && C.getState().brief && (window.dispatchEvent(new Event("jwc-hush")), xe++, T("clear_annotations"));
+	ue("tips", e), C.setState({ tips: e, ...e ? { panel: null, brief: null, tour: null } : {} });
+};
+function Bar() {
+	let e = C(), [t, n] = _.useState(""), r = (e, t, n, r) => h("button", {
+		key: e,
+		className: "rb" + (r ? " " + r : ""),
+		"aria-label": t,
+		title: t,
+		onClick: n
+	}, icon(e));
+	return h("div", { className: "bar" }, h("form", { onSubmit: (e) => {
+		e.preventDefault(), t.trim() && (st(t.trim()), n(""));
+	} }, h("input", {
+		value: t,
+		onChange: (e) => n(e.target.value),
+		placeholder: "Spørg · “top 10 nyheder” · “flyv til Tokyo”",
+		"aria-label": "Skriv til Jarvis"
+	})), r("nyheder", "Top 10 nyheder i verden", () => void ot("nyhedsrejse")), r("forslag", "Hvad kan jeg sige?", () => showTips(!(e.tips && !e.panel && !e.brief)), e.tips ? "on" : ""), r("fly", "Fly ved Bornholm", () => void ot("fly")), r("iss", "Rumstationen", () => void ot("iss")), r("menu", "Jarvis-menu", () => e.open(e.panel ? null : "jarvis"), e.panel ? "on" : ""), e.config.stt && r("mic", "Tal til Jarvis", () => void ft(), "talk " + e.jarvis));
+}
+function Dial() {
+	let e = C(), t = (e, t, n, r) => h("circle", {
+		className: r,
+		cx: 100,
+		cy: 100,
+		r: e,
+		fill: "none",
+		stroke: n,
+		strokeWidth: t[0],
+		strokeDasharray: t[1]
+	});
+	return h("button", {
+		className: "dial " + e.jarvis,
+		style: { "--lv": e.level },
+		"aria-label": "Tal til Jarvis",
+		onClick: () => e.config.stt ? void ft() : e.open("jarvis")
+	}, h("svg", { viewBox: "0 0 200 200" }, t(98, [1, "none"], "#ffffff24"), t(76, [7, "1 4.970"], "#7fe9f080", "r1"), t(70, [3, "52 21.300"], "#6fe3ea", "r2"), t(58, [3, "78 286.400"], "#f0a93b", "r3"), t(46, [1.5, "1.500 7.530"], "#ffffff66", "r1"), t(32, [2, "none"], "#6fe3ea80"), h("circle", {
+		cx: 100,
+		cy: 100,
+		r: 29,
+		fill: "#0b3a40a6"
+	}), h("text", {
+		x: 100,
+		y: 105,
+		textAnchor: "middle"
+	}, "J.A.R.V.I.S.")));
+}
 var Tn = document.createElement("div");
 Tn.id = "jwc";
 for (let e of [
@@ -10263,10 +10477,14 @@ document.addEventListener("click", (e) => {
 		let t = () => {
 			document.hidden || ee("status").then((e) => C.setState({ status: e })).catch(() => C.setState({ status: null }));
 		};
-		t(), ut();
+		t(), ut(), le("clean", !0) && void setClean(!0), C.setState({ tips: le("tips", innerWidth > 820) });
 		let n = setInterval(t, 15e3), r = setInterval(() => void ut(), 9e5);
 		re((e) => {
-			e.type === "command" && (C.setState({ reply: e.text }), me().then(() => it(e.action, e.data, lt)).then(() => {
+			e.type === "command" && (C.setState({ reply: e.text }), me().then(async () => {
+				// Åbnes kloden af selve kommandoen, kan den komme før indstillingerne.
+				for (let e = 0; e < 60 && !C.getState().config; e++) await fe(250);
+				return it(e.action, e.data, lt);
+			}).then(() => {
 				C.getState().jarvis === "fejl" && C.setState({ jarvis: "klar" });
 			}).catch((e) => {
 				e.message !== "afløst" && C.setState({
@@ -10276,7 +10494,7 @@ document.addEventListener("click", (e) => {
 			}));
 		}, () => {});
 		let i = (e) => {
-			e.key === "Escape" && C.getState().tour && ot("stop");
+			e.key === "Escape" && (C.getState().tour || C.getState().brief) && ot("stop");
 		};
 		return window.addEventListener("keydown", i, !0), () => {
 			clearInterval(n), clearInterval(r), window.removeEventListener("keydown", i, !0);
@@ -10290,8 +10508,15 @@ document.addEventListener("click", (e) => {
 			heard: ""
 		}), 9e3 + e.reply.length * 60);
 		return () => clearTimeout(t);
-	}, [e.reply]), e.config ? /* @__PURE__ */ k.jsxs(k.Fragment, { children: [
-		/* @__PURE__ */ k.jsxs("button", {
+	}, [e.reply]), e.config ? /* @__PURE__ */ k.jsxs("div", { className: "hud" + (e.clean ? " clean" : "") + (inCore ? " kerne" : ""), children: [
+		!e.panel && e.brief && h(Brief, { key: "b", b: e.brief }),
+		!e.panel && !e.brief && e.tips && h(Tips, { key: "t" }),
+		e.clean && h("div", { key: "top", className: "brand" }, h("span", null, h("i"), "GOD'S EYE VIEW", h("em", null, "LIVE")), h("button", { onClick: () => void setClean(!1) }, "Alle lag")),
+		e.clean && h(Dial, { key: "d" }),
+		e.clean && h(Bar, { key: "bar" }),
+		!e.clean && h("button", { key: "rent", className: "rent", onClick: () => void setClean(!0) }, "RENT BILLEDE"),
+		e.clean && e.brief && !e.panel && h("div", { key: "cap", className: "cap" }, h("small", null, `${e.brief.title === "Verden rundt" ? "I DAG" : e.brief.title.toUpperCase()} · ${e.brief.stories.length} ${e.brief.stories.length === 1 ? "HISTORIE" : "HISTORIER"}`), h("b", null, e.brief.stories[e.brief.i]?.title ?? "Verden rundt")),
+		!e.clean && /* @__PURE__ */ k.jsxs("button", {
 			className: "jb" + (e.panel ? " on" : ""),
 			"aria-expanded": !!e.panel,
 			onClick: () => e.open(e.panel ? null : "jarvis"),
@@ -10316,13 +10541,13 @@ document.addEventListener("click", (e) => {
 				children: t ? /* @__PURE__ */ k.jsx(t, {}) : /* @__PURE__ */ k.jsx(wn, {})
 			}, e.panel)]
 		}),
-		(e.heard || e.reply || e.tour) && /* @__PURE__ */ k.jsxs("div", {
-			className: "jr",
+		(e.heard || e.reply || e.tour && (!e.brief || e.panel)) && /* @__PURE__ */ k.jsxs("div", {
+			className: "jr" + (e.jarvis === "fejl" ? " err" : ""),
 			role: "status",
 			children: [
 				e.heard && /* @__PURE__ */ k.jsx("small", { children: e.heard }),
 				e.reply && /* @__PURE__ */ k.jsx("p", { children: e.reply }),
-				e.tour && /* @__PURE__ */ k.jsxs("div", {
+				e.tour && (!e.brief || e.panel) && /* @__PURE__ */ k.jsxs("div", {
 					className: "tour",
 					children: [/* @__PURE__ */ k.jsx("span", { children: e.tour }), /* @__PURE__ */ k.jsx("button", {
 						onClick: () => void ot("stop"),

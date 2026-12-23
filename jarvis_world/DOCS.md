@@ -53,7 +53,7 @@ God's Eye View (MIT, Bilawal Sidhu), låst til version `ffd7681`, med et dansk J
 - Jorden om natten: NASA Black Marble 2016 (satellitkort, ikke live).
 
 ## Til den, der retter i koden
-Version 3.4.0 er rettet direkte i `static/bridge.js` og `static/shim.js`. Hent altid den nyeste kode herfra, før du bygger en ny version, ellers forsvinder ændringerne.
+Version 3.4.0 og 5.4.0 er rettet direkte i `static/bridge.js` og `static/shim.js`. Hent altid den nyeste kode herfra, før du bygger en ny version, ellers forsvinder ændringerne.
 
 ## Nøgler (valgfri)
 - `opensky_client_id` og `opensky_client_secret`: gratis konto, som giver hyppigere flydata for hele verden.
@@ -102,3 +102,10 @@ JARVIS står ved siden af teksten, og øjnene viser, hvilken opgave han er i gan
 - "Dagens overskrifter" og morgenbriefingen giver højst tre vigtige nyheder. "Fortæl mere om den første" læser resuméet fra kilden.
 - JARVIS kan ikke sende mails. `ha.py` afviser alle tjenester, der kan, og IMAP må kun læse.
 - `/data/watch.json` rummer kun mailnumre, adresser på nyheder og tællere, aldrig mailindhold. Reglerne står i `app/watch.py`.
+
+## Top 10 nyheder og rent billede (5.6.0)
+
+- Sig "top 10 nyheder i verden". Kloden får nummererede mærkater og flyver fra nyhed til nyhed, mens listen står til venstre. Styr den med knapperne eller med "næste nyhed", "forrige nyhed", "tag mig til nummer tre", "fortæl den i fuld længde" og "afslut nyhederne". Taler du til Jarvis imens, holder rejsen pause.
+- Nyhederne kommer fra DR og Al Jazeera. Claude vælger, oversætter og finder stedet med ét spørgsmål, højst én gang i timen. Svarer Claude ikke, vises de nyeste overskrifter fra DR, og stedet findes med en fast landeliste (`app/places.py`). "I fuld længde" er mediets eget uddrag på dansk; hele artiklen ligger bag linket.
+- Sætningerne i panelet ("hvad kan jeg sige") forstås alle af appen selv. `tests/test_news.py` kontrollerer det.
+- Kloden åbner i rent billede (originalens egen "clean view"). "Alle lag" viser originalens fulde betjening, og "Rent billede" går tilbage. Valget huskes i browseren.

@@ -1,6 +1,7 @@
 """Efterligner Home Assistants WebSocket- og REST-svar med de formater, den rigtige sendte 21/12-2026. Værdierne er testdata."""
 import asyncio, io, json, math, struct, wave
 from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from zoneinfo import ZoneInfo
 import uvicorn
 from fastapi import FastAPI, WebSocket, Response, WebSocketDisconnect
@@ -29,6 +30,9 @@ FAIL = {"claude": False}
 def tone():
     b = io.BytesIO(); w = wave.open(b, "wb"); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
     w.writeframes(b"".join(struct.pack("<h", int(9000 * abs(math.sin(i / 2600)) * (math.sin(i * .07) + .5 * math.sin(i * .19)))) for i in range(40000))); w.close(); return b.getvalue()
+NEWS = [("Rumænien", "Sortehavet", "Testnyhed om Sortehavet og en lang overskrift, der skal forkortes"), ("Serbien", "Fabrik", "Testnyhed om en fabrik i Serbien"), ("Paris", "Demonstration", "Testnyhed om en demonstration i Paris"),
+    ("Libanon", "Fredsbevarere", "Testnyhed om fredsbevarende styrker"), ("Cuba", "Cuba", "Testnyhed om Cuba"), ("DR Congo", "Sundhed", "Testnyhed om sundhed i Congo"), ("Bangladesh", "Valg", "Testnyhed om valg i Bangladesh"),
+    ("USA", "Handel", "Testnyhed om handel"), ("Japan", "Jordskælv", "Testnyhed om et jordskælv"), ("INGEN", "Klima", "Testnyhed uden sted")]
 def service(m):
     d, s, data = m["domain"], m["service"], m["service_data"]; t = (m.get("target") or {}).get("entity_id"); calls.append([d, s, data, t]); n = datetime.now(TZ)
     if s == "get_events":
@@ -40,6 +44,9 @@ def service(m):
         k = ["cloudy", "rainy", "partlycloudy", "sunny", "snowy", "windy"]
         if data["type"] == "daily": return {"weather.hjem": {"forecast": [{"condition": k[i], "datetime": iso((n + timedelta(days=i)).replace(hour=12).astimezone(timezone.utc)), "temperature": 6 + i % 3, "templow": 3 + i % 2, "precipitation": [0, 4.8, .2, 0, 2, 1][i], "wind_speed": 20 + 6 * i, "wind_gust_speed": 35 + 6 * i} for i in range(6)]}}
         return {"weather.hjem": {"forecast": [{"condition": "cloudy", "datetime": iso((n + timedelta(hours=i)).replace(minute=0).astimezone(timezone.utc)), "temperature": round(5 + 2 * math.sin(i / 4), 1), "precipitation": max(0, round(math.sin(i / 3), 1)), "wind_speed": 25} for i in range(48)]}}
+    if s == "generate_data" and data["task_name"] == "Dagens verdensnyheder":
+        if FAIL.get("nyheder"): return {"data": "Beklager"}
+        return {"data": "\n".join(f"{2 * k}|{x[0]}|{x[1]}|{x[2]}|Testresumé nummer {k + 1}. Det er ikke en rigtig nyhed." for k, x in enumerate(NEWS))}
     if s == "generate_data": return {"data": "Testkladde\n- punkt et\n- punkt to"}
     return {}
 @app.websocket("/ws")
@@ -72,6 +79,14 @@ async def ws(w: WebSocket):
             await w.send_json({"id": i, "type": "result", "success": True, "result": r})
             if t == "assist_pipeline/run": runs[i] = asyncio.create_task(run(i, m))
     except (WebSocketDisconnect, RuntimeError): pass
+@app.get("/up/{host}/{path:path}")
+async def up(host: str, path: str, name: str = ""):
+    """Nyhedsfeeds og stedopslag med testdata."""
+    if host == "geocoding-api.open-meteo.com": return {"results": [{"name": "Paris", "country": "Frankrig", "latitude": 48.85, "longitude": 2.35, "timezone": "Europe/Paris", "feature_code": "PPLC"}] if name.lower() == "paris" else []}
+    if not path.endswith(("udland", "all.xml")): return Response(status_code=404)
+    n, dr = datetime.now(timezone.utc), "dr.dk" in host
+    it = "".join(f"<item><title>{'Testnyhed ' + str(k) + ' om ' + ('Ukraine', 'Kina', 'vejret')[k % 3] if dr else 'Test story ' + str(k)}</title><link>https://{host}/{k}</link><pubDate>{format_datetime(n - timedelta(minutes=9 * k))}</pubDate><description>Testuddrag {k}</description></item>" for k in range(14))
+    return Response(f"<rss><channel>{it}</channel></rss>", media_type="application/xml")
 @app.get("/calls")
 async def c(): return calls
 @app.post("/fail/{a}/{on}")

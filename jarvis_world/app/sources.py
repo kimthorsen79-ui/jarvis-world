@@ -12,6 +12,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+from itertools import zip_longest
 from urllib.parse import quote, urlencode, urlsplit
 
 import httpx
@@ -21,6 +22,7 @@ from . import VERSION
 from .cache import Cache, SourceError
 
 log = logging.getLogger("jwc.sources")
+DR_WORLD = "https://www.dr.dk/nyheder/service/feeds/udland"
 MAX_BYTES = 30 * 1024 * 1024
 
 
@@ -389,6 +391,25 @@ class Sources:
         for i in sorted(items, key=lambda x: -x["t"]):
             key = re.sub(r"\W", "", i["title"].lower())[:60]
             if i["t"] >= cut and key not in seen and rx.search(f"{i['title']} {i['text']}"):
+                seen.add(key)
+                out.append(i)
+        return out
+
+    async def world_day(self) -> list[dict]:
+        """Det seneste døgns verdensnyheder fra DR og Al Jazeera, skiftevis, så ingen af dem fylder det hele."""
+        cut, feeds, failed = time.time() - 86400, [], 0
+        for spec in (DR_WORLD, "https://www.aljazeera.com/xml/rss/all.xml"):
+            try:
+                found = sorted(await self._feed(spec), key=lambda x: -x["t"])
+                feeds.append([i for i in found if i["t"] >= cut] or found[:5])
+            except SourceError:
+                failed += 1
+        if failed == 2:
+            raise SourceError("nyhedskilderne svarer ikke")
+        seen, out = set(), []
+        for i in (x for pair in zip_longest(*(f[:18] for f in feeds)) for x in pair if x):
+            key = re.sub(r"\W", "", i["title"].lower())[:60]
+            if key not in seen:
                 seen.add(key)
                 out.append(i)
         return out

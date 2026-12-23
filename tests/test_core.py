@@ -101,3 +101,6 @@ def test_no_sensitive_actions():
 @pytest.mark.parametrize("say,word", [("Start håndstyring", "knappen HÅND"), ("Jarvis, styr kloden med hænderne", "knappen HÅND"), ("Slå håndstyring til", "knappen HÅND"), ("Sluk håndstyring", "slukket"), ("Slå håndstyringen fra", "slukket")])
 def test_hands(say, word):
     g = run(say)[0]; assert last(g, "show")["view"] == "verden" and word in last(g, "say")["text"], g
+@pytest.mark.parametrize("say", ["Top 10 nyheder i verden", "Giv mig de ti vigtigste nyheder i verden"])
+def test_world_news_opens_globe(say):
+    assert last(run(say)[0], "show")["view"] == "verden"
