@@ -3,6 +3,7 @@
 Kør: PYTHONPATH=jarvis_world pytest tests/test_thor41.py
 """
 import asyncio, importlib, json, os, tempfile
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 import pytest
@@ -336,3 +337,11 @@ def test_unknown_event_is_not_blindly_repeated_while_calendar_is_down(w):
         from app import agenda; from app.core import TZ as Z
         w.core.doubt.add((key["entity"], e["title"].casefold(), agenda.span(e, Z)[0].isoformat())); said = await w.say(s, "ja"); return said, w.ha.made()
     said, made = go(run()); assert "ikke prøvet igen" in said[-1] and not made
+def test_app_config_is_valid():
+    """Home Assistant afviser hele appen, hvis config.yaml ikke kan læses, eller en liste mangler en startværdi."""
+    import yaml
+    from app import VERSION
+    c = yaml.safe_load((Path(__file__).parents[1] / "jarvis_world" / "config.yaml").read_text("utf-8")); o, sch = c["options"], c["schema"]
+    assert c["version"] == VERSION and set(o) <= set(sch) and set(settings.DEFAULTS) - set(sch) <= {"home_name"}, set(settings.DEFAULTS) - set(sch)
+    assert not [k for k, v in sch.items() if k not in o and not (isinstance(v, str) and v.endswith("?"))]
+    assert o["private_users"] == [] and "reminders" not in o and settings.DEFAULTS["reminders"] is False

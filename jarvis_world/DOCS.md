@@ -110,7 +110,7 @@ JARVIS står ved siden af teksten, og øjnene viser, hvilken opgave han er i gan
 - Sætningerne i panelet ("hvad kan jeg sige") forstås alle af appen selv. `tests/test_news.py` kontrollerer det.
 - Kloden åbner i rent billede (originalens egen "clean view"). "Alle lag" viser originalens fulde betjening, og "Rent billede" går tilbage. Valget huskes i browseren.
 
-## Påmindelser, rettelser og stilhed (THOR 4.1)
+## Påmindelser, rettelser og stilhed (5.7.0)
 
 - `reminders`: slår JARVIS' egne påmindelser til. Er som standard slået fra. De ligger i `/data/reminders.db` (`app/reminders.py`).
 - Sig fx "Mind mig om at ringe fredag klokken 10", "Nej, torsdag i stedet", "Udsæt 10 minutter", "Hvilke påmindelser har jeg", "Sæt påmindelsen om parkeringsskiven på pause" eller "Slet påmindelsen om ...". Flere klokkeslæt i én sætning bliver én gruppe. "Alle hverdage" er mandag til fredag, også på helligdage. "Om 20 minutter", "i aften" og "hver mandag og onsdag" virker også. Kan en gentagelse ikke holdes præcist, siger JARVIS det i stedet for at gætte.
