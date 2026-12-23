@@ -48,6 +48,8 @@ DEFAULTS = {
     "cost_hour_entity": "",
     "cost_month_entity": "",
     "heat_entity": "",
+    "reminders": False,
+    "private_users": [],
     "log_level": "info",
 }
 

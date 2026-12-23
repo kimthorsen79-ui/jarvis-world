@@ -109,3 +109,15 @@ JARVIS står ved siden af teksten, og øjnene viser, hvilken opgave han er i gan
 - Nyhederne kommer fra DR og Al Jazeera. Claude vælger, oversætter og finder stedet med ét spørgsmål, højst én gang i timen. Svarer Claude ikke, vises de nyeste overskrifter fra DR, og stedet findes med en fast landeliste (`app/places.py`). "I fuld længde" er mediets eget uddrag på dansk; hele artiklen ligger bag linket.
 - Sætningerne i panelet ("hvad kan jeg sige") forstås alle af appen selv. `tests/test_news.py` kontrollerer det.
 - Kloden åbner i rent billede (originalens egen "clean view"). "Alle lag" viser originalens fulde betjening, og "Rent billede" går tilbage. Valget huskes i browseren.
+
+## Påmindelser, rettelser og stilhed (THOR 4.1)
+
+- `reminders`: slår JARVIS' egne påmindelser til. Er som standard slået fra. De ligger i `/data/reminders.db` (`app/reminders.py`).
+- Sig fx "Mind mig om at ringe fredag klokken 10", "Nej, torsdag i stedet", "Udsæt 10 minutter", "Hvilke påmindelser har jeg", "Sæt påmindelsen om parkeringsskiven på pause" eller "Slet påmindelsen om ...". Flere klokkeslæt i én sætning bliver én gruppe. "Alle hverdage" er mandag til fredag, også på helligdage.
+- En påmindelse sendes højst én gang. Er det uklart, om den kom frem, sendes den ikke igen, men nævnes, når du spørger til dine påmindelser. Kommer den mere end en time for sent, udløber den.
+- Ved sommertid: 02.30 den nat, uret stilles frem, bliver til 03.30. Den nat, uret stilles tilbage, bruges det første 02.30.
+- "Vær stille" bruger kun skærm og telefon. "Forstyr mig ikke den næste time" viser kun på skærmen. "Du må gerne tale igen" slår begge fra. Valget overlever en genstart.
+- `private_users`: Home Assistant-bruger-id'er, der må se privat indhold. De regnes som samme person. Er listen tom, gælder reglen om pc og mobil alene. Telefonen får kun påmindelser, når listen er udfyldt.
+- Før en aftale er godkendt, kan den rettes med "Nej, torsdag i stedet". Forsvinder svaret fra kalenderen, kontrollerer JARVIS den og prøver ikke igen.
+- `app/speech.py` skriver tal, beløb, enheder, datoer og klokkeslæt ud, før de læses op. Svar, som Claude streamer gennem Home Assistant, går uden om den.
+- **Test:** `PYTHONPATH=jarvis_world pytest tests/test_thor41.py`. `tests/echo/` afprøver stemmevejen i en rigtig Home Assistant Core med en simuleret Claude.

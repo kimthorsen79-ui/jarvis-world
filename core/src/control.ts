@@ -17,12 +17,16 @@ let sid = '';
 export const mine = () => sid;
 export const report = () => tell({ type: 'screen', kind: get().kind, real: guess(), name: { pc: 'Pc', ipad: 'iPad', mobil: 'Mobil', tv: 'Fjernsyn' }[get().kind], view: get().view });
 
+/** Er forbindelsen eller login væk i 15 sekunder, ryddes private visninger fra skærmen. */
+let gone = 0;
+const PERSONAL = new Set(['kalender', 'mail', 'pakker', 'regninger', 'opgaver', 'executive', 'morgen', 'aften', 'rejse']);
+function forget() { turn++; audio.hush(); audio.cancelRecord(); set({ reply: '', heard: '', approval: null, finds: 0, briefing: false }); if (PERSONAL.has(get().view ?? '')) show(null); else if (!get().view) set({ data: null }); }
 export function connect() {
   ws = new WebSocket(audio.wsUrl('core'));
   const beat = setInterval(() => tell({ type: 'ping' }), 25000);
-  ws.onopen = () => { wait = 1000; set({ online: true }); report(); };
+  ws.onopen = () => { clearTimeout(gone); gone = 0; wait = 1000; set({ online: true }); report(); };
   ws.onmessage = (e) => void on(JSON.parse(e.data));
-  ws.onclose = () => { clearInterval(beat); globe = false; set({ online: false, phase: 'klar' }); setTimeout(connect, wait); wait = Math.min(wait * 2, 20000); };
+  ws.onclose = () => { gone ||= window.setTimeout(forget, 15000); clearInterval(beat); globe = false; set({ online: false, phase: 'klar' }); setTimeout(connect, wait); wait = Math.min(wait * 2, 20000); };
 }
 /** Visningen bliver stående, mens den bruges, og så vender skærmen tilbage til kernen. */
 export function linger() {
@@ -50,7 +54,10 @@ export async function open(view: string) {
 }
 function fault(text: string) { const n = ++fails; set({ phase: 'fejl', reply: text }); setTimeout(() => { if (n === fails && get().phase === 'fejl') phase('klar'); }, 5000); }
 
+/** Svar på et tidligere spørgsmål. De må hverken vises eller afspilles, når et nyt er stillet. */
+const ANSWER = new Set(['state', 'show', 'dest', 'delta', 'tts', 'final', 'say', 'error', 'approve', 'briefing', 'idle']);
 async function on(m: any) {
+  if (typeof m.rid === 'number' && m.rid !== turn && ANSWER.has(m.type)) { if (m.done && get().phase === 'klar') set({ reply: m.text }); return; }
   switch (m.type) {
     case 'hello': sid = m.id; set({ alerts: m.alerts, mode: m.mode, usage: m.usage, user: m.user ?? '' }); break;
     case 'globe': globe = true; break;
@@ -66,7 +73,7 @@ async function on(m: any) {
     case 'final': more = m.more; set({ reply: m.text, ai: m.ai, usage: m.usage }); setTimeout(() => void after(turn), 120); break;
     case 'say': more = false; if (m.ok !== false && (m.brief || m.done || get().phase === 'udfører')) { hooks.gold(); sfx.success(); } set({ reply: m.text, ai: '' }); if (m.ok === false) { fault(m.text); break; } if (loud() && !m.silent && !m.brief) talking = say(m.text); else if (m.brief) audio.chime(); await after(turn); break;
     case 'error': fault(m.text); if (loud()) { talking = say(m.text); await after(turn, true); } break;
-    case 'approve': set({ approval: m, phase: 'klar', reply: '' }); talking = loud() ? say(m.say || m.title) : null; more = true; await after(turn); break;
+    case 'approve': set({ approval: m, phase: 'klar', reply: '' }); talking = loud() && !m.silent ? say(m.say || m.title) : null; more = true; await after(turn); break;
     case 'approved': if (get().approval?.id === m.id) set({ approval: null }); break;
     case 'idle': phase('klar'); if (m.bye) set({ reply: '', heard: '' }); rounds = 99; break;
     case 'briefing': await briefing(m); break;
@@ -114,7 +121,7 @@ export function ask(text: string, bySpeech = false) {
   for (const [rx, f] of LOCAL) { const m = plain.match(rx); if (m) { audio.hush(); audio.cancelRecord(); turn++; tell({ type: 'stop' }); const [p, line] = f(m); set({ ...p, heard: text, reply: line, ai: '', task: '', phase: 'klar' }); if (line) { spoken = bySpeech; talking = loud() ? say(line) : null; more = false; void after(turn); } return; } }
   audio.hush(); audio.cancelRecord(); turn++; talking = null; more = false; spoken = bySpeech; if (!bySpeech) rounds = 0;
   set({ heard: text, reply: '', ai: '', task: '', phase: 'analyse' });
-  if (!tell({ type: 'ask', text, voice: loud() })) fault('Forbindelsen til Home Assistant er væk. Jeg prøver igen.');
+  if (!tell({ type: 'ask', text, voice: loud(), rid: turn })) fault('Forbindelsen til Home Assistant er væk. Jeg prøver igen.');
 }
 async function hear(seconds: number) {
   const mine = turn; set({ phase: 'lytter', mic: 'optager' }); const wav = await audio.record(seconds);
@@ -154,5 +161,5 @@ export async function start(withMic: boolean) {
 export const setKind = (k: Kind) => { save('kind', k); set({ kind: k }); if (k === 'tv') audio.micOff(); report(); };
 export const setVoice = (v: boolean) => { save('voice', v ? '1' : '0'); set({ voice: v }); if (!v) audio.hush(); };
 /** Et forslag fra en mail: gå videre til godkendelse, eller skjul det. */
-export const find = (id: string, ok: boolean) => { audio.hush(); audio.cancelRecord(); turn++; spoken = false; tell({ type: 'find', id, ok }); };
-export const answer = (ok: boolean) => { const a = get().approval; if (!a) return; audio.hush(); audio.cancelRecord(); turn++; set({ approval: null, phase: 'analyse' }); tell({ type: 'answer', id: a.id, ok }); };
+export const find = (id: string, ok: boolean) => { audio.hush(); audio.cancelRecord(); turn++; spoken = false; tell({ type: 'find', id, ok, rid: turn }); };
+export const answer = (ok: boolean) => { const a = get().approval; if (!a) return; audio.hush(); audio.cancelRecord(); turn++; set({ approval: null, phase: 'analyse' }); tell({ type: 'answer', id: a.id, ok, rid: turn }); };

@@ -71,8 +71,14 @@ def test_alert_and_mail():
                 try: got.append(json.loads(await asyncio.wait_for(w.recv(), .6)))
                 except TimeoutError: return got
     a = [m["alerts"] for m in asyncio.run(go()) if m["type"] == "alerts"]; assert "Røgalarm" in a[0][0]["text"] and a[1] == []
-    m = H.get(B + "view/pakker").json()["data"]; assert m["parcels"][0]["subject"] and "hemmelig" not in json.dumps(m)
-    assert "Testkladde" in H.post(B + "draft", json={"kind": "svar", "uid": "7"}).json()["text"]
+    assert H.get(B + "view/pakker").status_code == 503, "uden en privat skærm"
+    m = last(run("Er der pakker på vej")[0], "show")["data"]; assert m["parcels"][0]["subject"] and "hemmelig" not in json.dumps(m)
+    assert H.post(B + "draft", json={"kind": "svar", "uid": "7"}).status_code == 503, "uden en privat skærm"
+    async def draft():
+        async with websockets.connect("ws://127.0.0.1:8099/jarvis/api/core") as w:
+            i = json.loads(await w.recv())["id"]; await w.send(json.dumps({"type": "screen", "kind": "pc", "name": "T"})); await asyncio.sleep(.2)
+            async with httpx.AsyncClient(trust_env=False, timeout=30) as c: return (await c.post(B + "draft", json={"kind": "svar", "uid": "7", "s": i})).json()["text"]
+    assert "Testkladde" in asyncio.run(draft())
 def test_briefing():
     b = last(run("Godaften Jarvis")[0], "briefing"); assert [s["view"] for s in b["steps"] if s["view"] != "nyheder"] == ["kalender", "vejr", "hus"]
     b = last(run("Godmorgen")[0], "briefing"); assert {"vejr", "kalender", "opgaver", "energi"} <= {s["view"] for s in b["steps"]}
@@ -87,7 +93,7 @@ def test_tts(): assert H.get(B + "tts/testtoken.wav").content[:4] == b"RIFF" and
 def test_asgard_modules():
     g = run("Vis sikkerheden")[0]; d = last(g, "show")["data"]; assert last(g, "show")["view"] == "sikkerhed" and [c["name"] for c in d["cameras"]] == ["Baghave", "Skur", "Terrasse"] and "frakoblet" in last(g, "say")["text"], g
     f = H.get(B + "view/hus").json()["data"]; assert [x["name"] for x in f["floors"]] == ["Loft", "1. sal", "Stueetage", "Kælder"] and f["lights_on"] == 3
-    n = {x["name"]: x["ok"] for x in H.get(B + "view/system").json()["data"]["nodes"]}; assert n["Home Assistant"] and n["Claude"] and n["Windows-pc"] and n["Stemme"] and not n["Mail"]
+    n = {x["name"]: x["ok"] for x in H.get(B + "view/system").json()["data"]["nodes"]}; assert n["Home Assistant"] and n["Claude"] and n["Windows-pc"] and n["Stemme"]
     assert H.get(B + "camera/camera.baghave").headers["content-type"] == "image/jpeg" and H.get(B + "cover/media_player.kaelder").status_code == 200
     for bad in ("camera/camera.fremmed", "camera/light.stue1", "cover/media_player.kokken", "cover/camera.baghave"): assert H.get(B + bad).status_code == 404, bad
 def test_myth_names():

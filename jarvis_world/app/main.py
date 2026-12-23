@@ -24,6 +24,7 @@ from .core import MAIL, FAILS, Core
 from .data import read_document
 from .home import Home
 from .mqtt import Mqtt
+from .speech import spoken
 from .sources import Sources, yesterday
 
 opts = settings.load()
@@ -75,7 +76,7 @@ ha.on_command = on_ha_command
 
 @asynccontextmanager
 async def lifespan(_):
-    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(mqtt.run()), asyncio.create_task(core.watch.run())]
+    tasks = [asyncio.create_task(ha.run()), asyncio.create_task(mqtt.run()), asyncio.create_task(core.watch.run()), asyncio.create_task(core.rem_run())]
     yield
     for t in tasks:
         t.cancel()
@@ -267,7 +268,7 @@ async def voice(s: Speech):
     if not opts["tts_entity"]:
         raise SourceError("Stemme er ikke valgt i indstillingerne")
     r = await ha.http.post(f"{ha.rest}/tts_get_url", headers=ha.headers, json={
-        "engine_id": opts["tts_entity"], "message": s.text, "language": opts["language"],
+        "engine_id": opts["tts_entity"], "message": spoken(s.text) or s.text, "language": opts["language"],
         **({"options": {"voice": opts["tts_voice"]}} if opts["tts_voice"] else {})})
     if r.status_code != 200:
         raise SourceError(f"Stemme: HTTP {r.status_code}")
@@ -298,7 +299,7 @@ def speakers() -> list[dict]:
 async def speak(s: Speech):
     if s.player not in {x["id"] for x in speakers()}:
         raise HTTPException(403, "Højttaleren er ikke godkendt")
-    await ha.service("tts", "speak", {"media_player_entity_id": s.player, "message": s.text, "language": opts["language"],
+    await ha.service("tts", "speak", {"media_player_entity_id": s.player, "message": spoken(s.text) or s.text, "language": opts["language"],
                                       **({"options": {"voice": opts["tts_voice"]}} if opts["tts_voice"] else {})},
                      {"entity_id": opts["tts_entity"]})
     return {"ok": True}

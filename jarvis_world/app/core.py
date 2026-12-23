@@ -4,6 +4,7 @@ Kernen kan kun udføre det, der står her: visninger, godkendte scener, musik p�
 Den har ingen funktion til låse, alarm, SOS, køb eller afsendelse af mail.
 """
 import asyncio
+import contextvars
 import json
 import logging
 import re
@@ -15,6 +16,7 @@ from pathlib import Path
 from fastapi import WebSocket
 
 from . import agenda, settings
+from . import reminders as rem_mod
 from .cache import SourceError
 from .commands import STARTED, parse, steer, without_name
 from .data import TZ, Data, clock, day_name, listed, now
@@ -27,6 +29,9 @@ MAIL = ("mail", "pakker", "regninger")
 PRIVAT = ("pc", "mobil")  # de eneste skærme, der må vise mails
 NO_OWN = "Din egen kalender bruger jeg kun på din pc og mobil."
 NO_MAIL = "Mails vises kun på din pc og mobil."
+NO_REM = "Det kan jeg kun fortælle dig privat."
+UNSURE = "Jeg kan ikke se, om det lykkedes. Jeg har ikke prøvet igen."
+RID: contextvars.ContextVar[int | None] = contextvars.ContextVar("rid", default=None)  # nummeret på det spørgsmål, der besvares
 FAILS = (SourceError, ConnectionError, RuntimeError, TimeoutError, KeyError, ValueError)
 KINDS = {"tv": r"fjernsyn(?:et)?|tv(?:'?et)?|frame", "ipad": r"i?pad(?:'?en)?|tablet(?:ten)?", "mobil": r"mobil(?:en)?|telefon(?:en)?|iphone(?:n)?",
          "pc": r"pc(?:'?en)?|computer(?:en)?", "alle": r"alle skærme(?:ne)?"}
@@ -71,6 +76,13 @@ def find_view(t: str) -> str | None:
 HOME = re.compile(r"\b(lys(et|ene)?|lampe\w*|tænd\w*|sluk\w*|varme\w*|temperatur\w*|dør(en|ene)?|vindue\w*|gardin\w*|støvsug\w*|robot\w*|vaskemaskine\w*|tørretumbler\w*|opvask\w*|stikkontakt\w*|alarm\w*|kamera\w*|lad(er|ing|ningen)?|hjemme|huset)\b")
 
 
+def cause(text: str) -> str | None:
+    """Kort årsag ud fra Home Assistants fejltekst. Selve teksten bliver hverken logget eller læst op."""
+    t = text.lower()
+    return next((name for rx, name in ((r"\b401\b|authentication", "nøgle afvist"), (r"credit balance", "kredit opbrugt"), (r"\b429\b|rate.?limit", "kvote nået"), (r"\b403\b|permission", "manglende rettighed"),
+                                       (r"\b529\b|overloaded", "overbelastet"), (r"\b404\b|not_found", "model findes ikke"), (r"timed? ?out|connection", "ingen forbindelse")) if re.search(rx, t)), None)
+
+
 def ahead_of(t: str) -> int:
     if "overmorgen" in t:
         return 2
@@ -85,12 +97,18 @@ def ahead_of(t: str) -> int:
 class Screen:
     def __init__(self, sock: WebSocket):
         self.sock, self.id = sock, secrets.token_hex(4)
+        # Home Assistant skriver selv, hvem der er logget ind. Browseren kan ikke ændre det.
+        self.user = (getattr(sock, "headers", None) or {}).get("x-remote-user-id", "")
+        self.known = False  # skærmen har endnu ikke meldt, hvad den er
+        self.last: dict | None = None  # den påmindelse, "nej, torsdag i stedet" gælder
         self.kind, self.name, self.view, self.real = "pc", "Skærm", None, None
         self.conv: dict[str, str] = {}
         self.job: asyncio.Task | None = None
         self.lock = asyncio.Lock()
 
     async def send(self, **msg):
+        if RID.get() is not None:
+            msg.setdefault("rid", RID.get())
         async with self.lock:
             await asyncio.wait_for(self.sock.send_json(msg), 5)
 
@@ -111,6 +129,8 @@ class Core:
         self.usage, self.approved = self._load(self.usage_file, {}), set(self._load(self.ok_file, []))
         self.clock = now
         self.watch = Watch(self, settings.DATA_DIR / "watch.json")
+        self.rem = rem_mod.Reminders(settings.DATA_DIR / "reminders.db") if opts["reminders"] else None
+        self.doubt: set[tuple] = set()  # aftaler, hvor svaret udeblev
 
     @staticmethod
     def _load(path, default):
@@ -158,10 +178,14 @@ class Core:
         self.bg(self.cast(type="alerts", alerts=list(self.alerts.values())))
 
     # ---------- Mail er privat ----------
-    @staticmethod
-    def private(s: Screen) -> bool:
+    def private(self, s: Screen) -> bool:
         """Både den valgte skærmtype og den, enheden selv melder, skal være pc eller mobil. En iPad kan altså ikke bare omdøbes."""
-        return s.kind in PRIVAT and (s.real or s.kind) in PRIVAT
+        users = self.o["private_users"]
+        return s.known and s.kind in PRIVAT and (s.real or s.kind) in PRIVAT and (not users or s.user in users)
+
+    def owner(self, s: Screen) -> str:
+        """Hvem påmindelser hører til. Brugerne i private_users er samme person på flere enheder."""
+        return "privat" if self.o["private_users"] and s.user in self.o["private_users"] else s.user or "lokal"
 
     def guarded(self, sid: str):
         s = self.screens.get(sid)
@@ -218,18 +242,19 @@ class Core:
                     if m.get("kind") in KINDS and m["kind"] != "alle":
                         s.kind = m["kind"]
                     s.real = m["real"] if m.get("real") in KINDS else None
+                    s.known = True
                     s.name, s.view = str(m.get("name") or s.kind)[:40], str(m.get("view") or "")[:20] or None
                     await self.roster()
                     await s.send(type="finds", n=len(self.watch.open()) if self.private(s) else 0)
                 elif k == "find":
-                    s.job = self.bg(self.take(s, str(m.get("id"))[:200], bool(m.get("ok"))))
+                    s.job = self.numbered(self.take(s, str(m.get("id"))[:200], bool(m.get("ok"))), m.get("rid"))
                 elif k == "ask":
                     self.stop(s)
-                    s.job = self.bg(self.guard(s, str(m.get("text") or "")[:600], bool(m.get("voice", True))))
+                    s.job = self.bg(self.guard(s, str(m.get("text") or "")[:600], bool(m.get("voice", True)), m.get("rid")))
                 elif k == "stop":
                     self.stop(s)  # intet svar: skærmen læser "idle" som farvel og ville holde op med at lytte videre
                 elif k == "answer":
-                    s.job = self.bg(self.answer(s, str(m.get("id")), bool(m.get("ok"))))
+                    s.job = self.numbered(self.answer(s, str(m.get("id")), bool(m.get("ok"))), m.get("rid"))
         finally:
             self.stop(s)
             self.screens.pop(s.id, None)
@@ -240,14 +265,22 @@ class Core:
         if s.job and not s.job.done():
             s.job.cancel()
 
-    async def guard(self, s: Screen, text: str, voice: bool):
+    def numbered(self, coro, rid):
+        async def go():
+            RID.set(rid if isinstance(rid, int) else None)
+            await coro
+        return self.bg(go())
+
+    async def guard(self, s: Screen, text: str, voice: bool, rid: int | None = None):
+        RID.set(rid if isinstance(rid, int) else None)
         try:
             await self.ask(s, text, voice)
         except asyncio.CancelledError:
             raise
         except FAILS as err:
             log.warning("Samtale: %s: %s", type(err).__name__, err)
-            await s.send(type="error", text=f"Det kan jeg ikke lige nu: {err or 'tiden løb ud'}")
+            line = str(err)
+            await s.send(type="error", text=line if line.startswith("Jeg kan ikke") else f"Det kan jeg ikke lige nu: {line or 'tiden løb ud'}")
         except Exception:
             log.exception("Uventet fejl i samtalen")
             with_err = "Der skete en uventet fejl. Detaljerne står i appens log."
@@ -269,8 +302,12 @@ class Core:
             return await self.answer(s, waiting, True)
         if waiting and re.match(r"^(nej|nej tak|afvis|annuller|lad være)$", t):
             return await self.answer(s, waiting, False)
-        if QUIET.match(t):
+        if waiting and self.pending[waiting]["kind"] == "event" and await self.fix_event(s, waiting, text):
+            return
+        if QUIET.match(t) or t in ("stop med at tale", "hold op med at tale"):
             return await s.send(type="idle", bye=True)
+        if self.rem and await self.reminder_cmd(s, t, text):
+            return
         await s.send(type="state", state="analyse", task=self.task(t))
         to, kind = [s], None
         m = TARGET.search(t)
@@ -328,9 +365,22 @@ class Core:
             # Nyhedsrejsen læser kloden selv op, mens den flyver.
             return await s.send(type="say", text=res["text"].replace(" Der er ingen skærm åben med World Command Center lige nu.", ""), ok=res["ok"],
                                 silent=hit[0] in ("nyhedsrejse", "nyhedssted", "nyheder30", "nyhed") and res["shown"])
+        # Samtalen er gået videre til AI'en. Et senere "ja" gælder dens spørgsmål og ikke en gammel aftale.
+        for i in [i for i, p in self.pending.items() if p["screen"] == s.id]:
+            del self.pending[i]
+            await s.send(type="approved", id=i)
         await self.ai(s, text, voice)
 
     async def view(self, view: str, t: str = "", own: bool = False) -> tuple[dict, str]:
+        if view != "kalender":
+            return await self._view(view, t, own)
+        try:
+            return await self._view(view, t, own)
+        except FAILS as err:
+            log.warning("Kalender: %s", type(err).__name__)
+            raise SourceError("Jeg kan ikke hente kalenderen lige nu.") from err
+
+    async def _view(self, view: str, t: str, own: bool) -> tuple[dict, str]:
         d = self.data
         if view == "kalender":
             today = now().date()
@@ -519,6 +569,11 @@ class Core:
         await s.send(type="approved", id=i)
         if not p or p["screen"] != s.id or time.time() - p["t"] > 90:
             return await s.send(type="say", text="Den forespørgsel er udløbet. Sig det igen.")
+        if p["kind"] == "remind":
+            if ok:
+                self.rem.ack(p["occ"], self.clock().timestamp())
+                return await s.send(type="say", text="Godt.", brief=True)
+            return await self.snooze(s, p["occ"], 600)
         if p.get("find"):
             if ok:
                 return await self.create_event(s, p)
@@ -581,6 +636,26 @@ class Core:
         await self.offer(s, p, where, note)
         return True
 
+    async def fix_event(self, s: Screen, i: str, text: str) -> bool:
+        """"Nej, torsdag i stedet", før aftalen er godkendt: ret forslaget, og spørg igen."""
+        m = rem_mod.FIX.match(text.strip().rstrip("."))
+        old = self.pending[i]
+        if not m or old.get("find"):
+            return False
+        e = old["event"]
+        size = (e["end"] or 0) - (e["start"] or 0)
+        new = rem_mod.amend({"days": [], "date": e["day"].isoformat(), "times": [e["start"]]}, next(x for x in m.groups() if x), self.clock())
+        if not new:
+            return False
+        start = new["times"][0]
+        p = {**e, "day": datetime.fromisoformat(new["date"]).date(), "start": start, "end": None if start is None else start + (size or 60)}
+        if agenda.span(p, TZ)[1] <= self.clock():
+            await s.send(type="say", text="Det tidspunkt er allerede gået. Jeg har ikke oprettet noget.")
+            return True
+        await s.send(type="approved", id=i)
+        await self.offer(s, p, old["entity"])
+        return True
+
     async def offer(self, s: Screen, p: dict, where: str, note: str = "", lead: str = ""):
         """Læser aftalen op med overlap og venter på et ja."""
         a, b = agenda.span(p, TZ)
@@ -594,6 +669,8 @@ class Core:
             except FAILS as err:
                 log.info("Overlap: %s", err)
                 clash = "Jeg kunne ikke se, om du har andet på det tidspunkt."
+        if (where, p["title"].casefold(), a.isoformat()) in self.doubt:
+            clash = f"{clash} Jeg ved ikke, om den kom med sidst, så se efter i kalenderen først.".strip()
         name = "fælleskalenderen" if where != self.o["own_calendar"] else "din kalender"
         title, about = f"Skal jeg sætte {p['title']} i {name} {agenda.say_when(p)}?", f"{note} {clash}".strip()
         await self.propose(s, {"kind": "event", "entity": where, "event": p, "name": name, "find": p.get("id")}, title, about, "Intet bliver oprettet, før du siger ja.", f"{lead} {about} {title}".strip())
@@ -639,16 +716,45 @@ class Core:
         return "Husk " + listed(hit[:3]) + "." if hit else ""
 
     async def create_event(self, s: Screen, p: dict):
+        """Når aftalen først er sendt, følges den til dørs, også hvis talen bliver afbrudt."""
+        await asyncio.shield(self.bg(self._create(s, p)))
+
+    async def stands(self, p: dict) -> bool | None:
+        """Står aftalen i kalenderen? None: det kunne ikke ses."""
+        e = p["event"]
+        a, b = agenda.span(e, TZ)
+        try:
+            res = await self.ha.service("calendar", "get_events", {"start_date_time": a.isoformat(), "end_date_time": b.isoformat()}, {"entity_id": [p["entity"]]}, response=True)
+            for x in res["response"].get(p["entity"], {}).get("events", []):
+                start = datetime.fromisoformat(x["start"])
+                same = start.date() == a.date() if len(x["start"]) == 10 else start.astimezone(TZ) == a
+                if same and (len(x["start"]) == 10) == (e["start"] is None) and x["summary"].strip().casefold() == e["title"].strip().casefold():
+                    return True
+            return False
+        except FAILS as err:
+            log.info("Kontrol af aftale: %s", type(err).__name__)
+            return None
+
+    async def _create(self, s: Screen, p: dict):
         e = p["event"]
         a, b = agenda.span(e, TZ)
         when = {"start_date": a.date().isoformat(), "end_date": b.date().isoformat()} if e["start"] is None else {"start_date_time": a.isoformat(), "end_date_time": b.isoformat()}
         await s.send(type="state", state="udfører", task="kalender")
+        key = (p["entity"], e["title"].casefold(), a.isoformat())
         try:
+            if await self.stands(p):
+                self.doubt.discard(key)
+                return await s.send(type="say", text=f"{e['title']} står allerede i {p['name']} {agenda.say_when(e)}.")
             await self.ha.service("calendar", "create_event", {"summary": e["title"], **({"location": e["place"]} if e.get("place") else {}), **when}, {"entity_id": p["entity"]})
-        except TimeoutError:
-            return await s.send(type="error", text="Google svarede ikke i tide. Se i kalenderen, om aftalen kom med, før du prøver igen.")
+        except (TimeoutError, ConnectionError) as err:
+            # Svaret udeblev, men aftalen kan være oprettet. Kalenderen afgør det, og der prøves ikke igen.
+            log.warning("Aftale: %s, kontrollerer", type(err).__name__)
+            if not await self.stands(p):
+                self.doubt.add(key)
+                return await s.send(type="error", text=UNSURE)
         except FAILS as err:
             return await s.send(type="error", text=f"Aftalen blev ikke oprettet: {err}")
+        self.doubt.discard(key)
         try:
             data, _ = await self.view("kalender", f"den {e['day'].day}/{e['day'].month}/{e['day'].year}", self.private(s))
             await s.send(type="show", view="kalender", data=data, text="")
@@ -660,6 +766,155 @@ class Core:
             if self.watch.open():
                 return await self.walk(s, f"{e['title']} står nu i {p['name']}. Næste.")
         await s.send(type="say", text=f"{e['title']} står nu i {p['name']} {agenda.say_when(e)}.", done=True)
+
+    # ---------- Påmindelser ----------
+    async def reminder_cmd(self, s: Screen, t: str, text: str) -> bool:
+        """Opretter, retter, udsætter og viser påmindelser. Rene regler, ingen AI."""
+        R, now_, raw = rem_mod, self.clock(), text.strip().rstrip(".!?")
+        ts, today, me = now_.timestamp(), now_.date(), self.owner(s)
+
+        async def say(line, **k):
+            await s.send(type="say", text=line, **k)
+            return True
+        if R.SPEAK.match(t) or R.HUSH.match(t):
+            on = bool(R.SPEAK.match(t))
+            self.rem.set_mode("ACTIVE" if on else "QUIET", None)
+            return await say("Så siger jeg til igen." if on else "Jeg bruger kun skærm og telefon.", silent=not on)
+        m = R.DND.match(t)
+        if m:
+            at = m["at"] or m["at2"]
+            minute = agenda.parse("sæt x " + (at if at.startswith("kl") else "klokken " + at), today)["start"] if at else None
+            if at and minute is None:
+                return await say("Hvor længe? Sig for eksempel: forstyr mig ikke den næste time.")
+            until = ts + R.amount(m["n"] or m["n2"], m["u"]) if m["u"] else R.stamp(today, minute) if at else None
+            if at and until <= ts:
+                until = R.stamp(today + timedelta(days=1), minute)
+            self.rem.set_mode("DO NOT DISTURB", until)
+            return await say(f"Jeg forstyrrer ikke før klokken {datetime.fromtimestamp(until, TZ):%H.%M}." if until else "Jeg forstyrrer ikke, før du siger, at jeg må tale igen.", silent=True)
+        new, fix, move, drop, pause, resume, snooze = R.NEW.match(raw), R.FIX.match(raw), R.MOVE.match(raw), R.DROP.match(t), R.PAUSE.match(t), R.RESUME.match(t), R.SNOOZE.match(t)
+        ls = R.LIST.match(t)
+        last = s.last if s.last and ts - s.last["t"] < 300 else None
+        if snooze and not self.rem.recent(me, ts):
+            snooze = None
+        if fix and not move and not last:
+            fix = None
+        if not (new or fix or move or drop or pause or resume or snooze or ls):
+            return False
+        if not self.private(s):
+            return await say(NO_REM)
+        if new:
+            p = R.parse(new["x"], now_)
+            if p.get("missing"):
+                return await say("Hvornår skal jeg minde dig om det? Sig det hele igen med klokkeslæt." if p["missing"] == "tid" else "Hvad skal jeg minde dig om?")
+            if p["rule"].get("date") and max(R.stamp(datetime.fromisoformat(p["rule"]["date"]).date(), x) for x in p["rule"]["times"]) <= ts:
+                return await say("Det tidspunkt er allerede gået. Sig det igen med en ny tid.")
+            g, made = self.rem.add(me, p["title"], p["rule"], ts)
+            s.last = {"id": g["id"], "version": g["version"], "t": ts}
+            return await say(f"{'Jeg minder dig om det' if made else 'Den påmindelse har du allerede:'} {R.when(p['rule'], today)}." + R.gap_note(p["rule"]), done=made)
+        if ls:
+            rows, gone = self.rem.find(me), self.rem.missed(me, ts)
+            lines = [f"{g['title'][:1].upper()}{g['title'][1:]} {R.when(json.loads(g['rule']), today)}{', på pause' if g['state'] == 'PAUSED' else ''}." for g in rows[:6]]
+            if gone:
+                lines.append("Jeg nåede ikke sikkert frem med " + listed([f"{o['title']} klokken {datetime.fromtimestamp(o['due'], TZ):%H.%M}" for o in gone[:3]]) + ".")
+            return await say(" ".join(lines) or "Du har ingen påmindelser.")
+        if snooze:
+            o = self.rem.recent(me, ts)[0]
+            if snooze["at"]:
+                minute = agenda.parse("sæt x " + (snooze["at"] if snooze["at"].startswith("kl") else "klokken " + snooze["at"]), today)["start"]
+                if minute is None or R.stamp(today, minute) <= ts:
+                    return await say("Hvor længe skal jeg udsætte den?")
+                await self.snooze(s, o["id"], R.stamp(today, minute) - ts)
+            else:
+                await self.snooze(s, o["id"], R.amount(snooze["n"], snooze["u"]))
+            return True
+        if fix and not move:
+            g = next((x for x in self.rem.find(me) if x["id"] == last["id"]), None)
+            to = next(x for x in fix.groups() if x)
+            if not g or g["version"] != last["version"]:
+                if g and not R.amend(json.loads(g["rule"]), to, now_):
+                    return False
+                return await say("Den er ændret i mellemtiden. Jeg har ikke rettet noget.")
+            hits, version = [g], last["version"]
+        else:
+            m = move or drop or pause or resume
+            word = m["w"] or (m.groupdict().get("w2") if pause else "") or ""
+            hits, version = self.rem.find(me, word), None
+            if resume:
+                hits = [x for x in hits if x["state"] == "PAUSED"]
+            to = move["to"] if move else ""
+            if not hits:
+                return await say("Den påmindelse kan jeg ikke finde.")
+            if len(hits) > 1:
+                return await say("Hvilken af dem: " + listed([x["title"] for x in hits[:4]]) + "?")
+        g = hits[0]
+        version = version or g["version"]
+        if fix or move:
+            rule = R.amend(json.loads(g["rule"]), to, now_)
+            if not rule:
+                if fix and not move:
+                    return False
+                return await say("Hvilket tidspunkt? Sig dagen eller klokkeslættet igen.")
+            if rule.get("date") and R.stamp(datetime.fromisoformat(rule["date"]).date(), rule["times"][-1]) <= ts:
+                return await say("Det tidspunkt er allerede gået. Jeg har ikke rettet noget.")
+            g2 = self.rem.change(me, g["id"], version, ts, rule=rule)
+            line = f"Så er den flyttet til {R.when(rule, today)}." + R.gap_note(rule)
+        else:
+            g2 = self.rem.change(me, g["id"], version, ts, state="DELETED" if drop else "PAUSED" if pause else "ACTIVE")
+            line = "Påmindelsen er slettet." if drop else "Den er sat på pause." if pause else f"Den er i gang igen: {R.when(json.loads(g['rule']), today)}."
+        if not g2:
+            return await say("Den er ændret i mellemtiden. Jeg har ikke rettet noget.")
+        s.last = None if drop else {"id": g2["id"], "version": g2["version"], "t": ts}
+        return await say(line, done=True)
+
+    async def snooze(self, s: Screen, occ: str, seconds: float):
+        until = self.clock().timestamp() + seconds
+        ok = self.rem.snooze(self.owner(s), occ, until)
+        for i in [i for i, p in self.pending.items() if p.get("occ") == occ]:
+            del self.pending[i]
+            await s.send(type="approved", id=i)
+        await s.send(type="say", text=f"Jeg minder dig om det igen klokken {datetime.fromtimestamp(until, TZ):%H.%M}." if ok else "Den påmindelse kan ikke udsættes længere.")
+
+    async def rem_tick(self):
+        """Sender det, der er forfaldent. Skærmen går forud for telefonen, og en optaget skærm bliver ikke afbrudt."""
+        t = self.clock().timestamp()
+        self.rem.plan(t)
+        for r in self.rem.reserve(t):
+            self.rem.settle(r, await self.remind(r, self.rem.mode(t)), self.clock().timestamp())
+
+    async def remind(self, r: dict, mode: str) -> str:
+        mine = [s for s in self.screens.values() if self.private(s) and self.owner(s) == r["owner"]]
+        free = [s for s in mine if not (s.job and not s.job.done()) and not any(p["screen"] == s.id and time.time() - p["t"] < 90 for p in self.pending.values())]
+        title = "Husk " + r["title"]
+        if free:
+            got = 0
+            for s in free:
+                i = secrets.token_hex(6)
+                self.pending[i] = {"kind": "remind", "occ": r["id"], "screen": s.id, "t": time.time()}
+                try:
+                    await s.send(type="approve", id=i, title=title, about=f"Klokken {datetime.fromtimestamp(r['due'], TZ):%H.%M}.", note="Sig ja, når du har set den, eller nej for at få den igen om 10 minutter.", yes="Set", no="Om 10 min.", say=title + ".", silent=mode != "ACTIVE" or got > 0)
+                    got += 1
+                except Exception as err:
+                    self.pending.pop(i, None)
+                    log.info("Påmindelse til skærm: %s", type(err).__name__)
+            return "SENT" if got else "UNKNOWN"
+        if mine or mode == "DO NOT DISTURB" or r["owner"] != "privat" or not self.o["notify_entity"]:
+            return "WAIT"
+        try:
+            await self.ha.service("notify", "send_message", {"title": "Jarvis", "message": title}, {"entity_id": self.o["notify_entity"]})
+            return "SENT"
+        except (TimeoutError, ConnectionError):
+            return "UNKNOWN"
+        except FAILS as err:
+            log.warning("Påmindelse til telefon: %s", type(err).__name__)
+            return "FAILED"
+
+    async def rem_run(self):
+        while self.rem:
+            await asyncio.sleep(5)
+            try:
+                await self.rem_tick()
+            except Exception:
+                log.exception("Påmindelser")
 
     async def music_cmd(self, s: Screen, t: str) -> bool:
         act = next((a for a, rx in MUSIC if re.match(rx, t)), None)
@@ -690,7 +945,19 @@ class Core:
             return False
         start = text.lower().find(m["x"])
         item = text[start:start + len(m["x"])] if start >= 0 else m["x"]
-        await self.ha.service("todo", "add_item", {"item": item}, {"entity_id": hit})
+        try:
+            res = await self.ha.service("todo", "get_items", {"status": ["needs_action"]}, {"entity_id": [hit]}, response=True)
+            there = any(x["summary"].strip().casefold() == item.strip().casefold() for x in res["response"].get(hit, {}).get("items", []))
+        except FAILS:
+            there = False
+        if there:
+            await s.send(type="say", text=f"{item} står allerede på {self.data.name(hit)}.")
+            return True
+        try:
+            await self.ha.service("todo", "add_item", {"item": item}, {"entity_id": hit})
+        except (TimeoutError, ConnectionError):
+            await s.send(type="error", text=UNSURE)
+            return True
         data, _ = await self.view("opgaver")
         await s.send(type="show", view="opgaver", data=data, text="")
         await s.send(type="say", text=f"{item} står nu på {self.data.name(hit)}.", done=True)
@@ -757,6 +1024,8 @@ class Core:
                 return
             log.warning("%s svarede ikke (%s)", name, why)
             s.conv.pop(agent, None)
+            if why.startswith("uklar"):  # et værktøj kan være kørt, så ingen anden AI må prøve igen
+                return await s.send(type="error", text=UNSURE)
         other = self.mode == "auto" and self.o["conversation_agent_2"] and len(agents) == 1
         await s.send(type="error", text=f"{self.label(agents[-1])} svarer ikke lige nu." + (f" Vil du spørge {self.label(self.o['conversation_agent_2'])} i stedet, så sig: brug {self.label(self.o['conversation_agent_2'])}." if other else ""))
 
@@ -768,7 +1037,8 @@ class Core:
         payload = {"start_stage": "intent", "end_stage": "tts" if voice else "intent", "input": {"text": text}, "pipeline": pipe, "timeout": 60}
         if s.conv.get(agent):
             payload["conversation_id"] = s.conv[agent]
-        said, url, sent = "", None, False
+        said, url, sent, used = "", None, False, False
+        bad = lambda why: f"uklar: {why}" if used else why
         try:
             async for ev in self.ha.stream("assist_pipeline/run", 60, **payload):
                 k, d = ev["type"], ev.get("data") or {}
@@ -778,6 +1048,7 @@ class Core:
                 elif k == "intent-progress":
                     delta = d.get("chat_log_delta") or {}
                     if delta.get("tool_calls"):
+                        used = True
                         await s.send(type="state", state="henter", ai=name)
                     elif delta.get("role") == "tool_result":
                         await s.send(type="state", state="modtager", ai=name)
@@ -792,7 +1063,7 @@ class Core:
                     r = out["response"]
                     final = r.get("speech", {}).get("plain", {}).get("speech", "")
                     if r.get("response_type") == "error" and not said:
-                        return r.get("data", {}).get("code") or "fejl"
+                        return bad(cause(final) or r.get("data", {}).get("code") or "fejl")
                     s.conv[agent] = out.get("conversation_id") or s.conv.get(agent)
                     await s.send(type="final", text=final or said, ai=name, more=bool(out.get("continue_conversation")), voice=voice, usage=self.today())
                     if not voice:
@@ -804,14 +1075,14 @@ class Core:
                     if said:
                         await s.send(type="final", text=said, ai=name, more=False, voice=False, usage=self.today())
                         return None
-                    return d.get("code") or "fejl"
+                    return bad(d.get("code") or "fejl")
                 elif k == "run-end":
                     return None
         except TimeoutError:
-            return "tiden løb ud"
+            return bad("tiden løb ud")
         except (ConnectionError, RuntimeError) as err:
-            return str(err)
-        return None if said else "forbindelsen blev lukket"
+            return bad(str(err))
+        return None if said else bad("forbindelsen blev lukket")
 
     async def write(self, job: str, material: str) -> str:
         """Kladder og resuméer. Teksten er data; svaret vises kun på skærmen og sendes ingen steder."""

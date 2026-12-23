@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 export type Phase = 'klar' | 'lytter' | 'analyse' | 'henter' | 'modtager' | 'udfører' | 'taler' | 'fejl';
 export type Kind = 'pc' | 'ipad' | 'mobil' | 'tv';
-export type Approval = { id: string; title: string; about: string; note: string };
+export type Approval = { id: string; title: string; about: string; note: string; yes?: string; no?: string };
 export type Dest = { name: string; lat: number; lon: number; country?: string | null; km?: number; time?: string; temp?: number; sky?: string; wind?: number; trip?: string };
 export type State = {
   awake: boolean; online: boolean; phase: Phase; view: string | null; data: any; from: string; heard: string; reply: string; ai: string; mode: string;
