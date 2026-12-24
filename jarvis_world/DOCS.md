@@ -68,9 +68,24 @@ Scriptet `script.jarvis_verden` sender hændelsen `jarvis_world_command` og vent
 2. Slet scriptet `jarvis_verden`.
 Intet andet i Home Assistant er ændret. Backuppen "Før JARVIS World Command Center 3.0" fra 21. december 2026 kan gendannes under Indstillinger, System, Backup.
 
-## Styr kloden med hænderne (5.5.0)
-Tryk på **HÅND** ved kloden, og giv adgang til kameraet. Knib med tommel- og pegefinger, og flyt hånden for at dreje. Knib med begge hænder, og træk dem fra hinanden for at zoome ind eller sammen for at zoome ud. Åben hånd gør ingenting. Kameraet kræver https, fx Nabu Casa. Billedet behandles i browseren og sendes ingen steder. Kameraet slukkes, når du trykker igen, siger "sluk håndstyring", skifter fane eller går tilbage til kernen. Stemmen kan ikke tænde det, fordi kommandoer når alle åbne skærme. Koden er `static/hands.js`; genkendelsen er MediaPipe (Apache-2.0), som hentes under installationen.
+## Styr kloden med hænderne (5.8.0)
+Tryk på **HÅND** ved kloden, og giv adgang til kameraet. Kameraet kræver https, fx Nabu Casa. Alle 21 punkter på hver hånd læses, og hånden tegnes på skærmen med navnet på det tegn, der ses.
 
+| Håndtegn | Virkning |
+|---|---|
+| Knib og flyt | Drej kloden. Slip i fart for at kaste den |
+| Hurtigt knib, eller pegefinger holdt stille | Klik på det med orange ramme |
+| Tommel op eller ned | Zoom ind eller ud, mod det valgte, hvis det er i billedet |
+| Knib med begge hænder | Zoom |
+| Knytnæve, der vrides eller flyttes op og ned | Roter eller vip |
+| Åben hånd holdt stille | Stop |
+| V-tegn i et sekund | Hjem |
+
+- **Lær mine hænder:** vis seks tegn, så tilpasses genkendelsen. Kun få tal gemmes, og kun i den browser. **Glem** sletter dem. Følsomheden huskes også pr. browser.
+- **Pause:** efter 15 sekunder uden brug virker intet, før en åben hånd løftes.
+- Tegnene styrer kun kloden, aldrig noget i huset. Billedet behandles i browseren og sendes ingen steder.
+- Kameraet slukkes, når du trykker igen, siger "sluk håndstyring", skifter fane eller går tilbage til kernen. Stemmen kan ikke tænde det, fordi kommandoer når alle åbne skærme.
+- Koden er `static/hands.js`; genkendelsen er MediaPipe (Apache-2.0), som hentes under installationen.
 ## Tal uden at trykke
 Kræver appen openWakeWord. Åbn JARVIS øverst på siden, og slå **Lyt efter "Hey Jarvis"** til. Valget huskes i den enkelte browser. Mikrofonen er åben, så længe siden er åben. Lyden går kun til openWakeWord på din egen Home Assistant, indtil ordet høres. Derefter sendes kommandoen til den valgte talegenkendelse. Efter hvert svar lytter siden 7 sekunder, så du kan tale videre uden at sige navnet. Sig "nej tak" for at slutte. Kræver https.
 
