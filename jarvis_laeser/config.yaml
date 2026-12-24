@@ -1,0 +1,23 @@
+# Kan kun læse. Koden er kort, så den kan efterses: reader.py
+name: "JARVIS Læser"
+version: "0.1.0"
+slug: jarvis_laeser
+description: "Læser teknisk status fra Home Assistant. Kan ikke ændre noget."
+arch: [amd64]
+init: false
+startup: application
+boot: manual
+homeassistant_api: true
+hassio_api: false
+auth_api: false
+ingress: false
+apparmor: true
+# Lukket på netværket, til der skrives et portnummer i appens indstillinger.
+ports:
+  8790/tcp: null
+ports_description:
+  8790/tcp: "Læsning. Kræver læsenøglen"
+options:
+  reader_key: ""
+schema:
+  reader_key: password
