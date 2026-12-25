@@ -1,3 +1,4 @@
+import { hull } from './hammer';
 import { LAND } from './land';
 /** Partikelformer. Hver form er n punkter (x, y, z, guld + 2*lys) i hovedets mål, centreret om (0, 1, 0). */
 export type Shape = 'ansigt' | 'klode' | 'hus' | 'fly' | 'kalender' | 'boelge' | 'net' | 'emblem' | 'hammer' | 'lyn' | 'sky';
@@ -6,12 +7,6 @@ const R = Math.random, PI2 = Math.PI * 2; let bits: Uint8Array | null = null;
 export function land(lat: number, lon: number) { bits ??= Uint8Array.from(atob(LAND), (c) => c.charCodeAt(0)); const x = Math.floor((((lon + 180) % 360 + 360) % 360) / 360 * 480) % 480, y = Math.min(239, Math.floor((90 - lat) / 180 * 240)), i = y * 480 + x; return (bits[i >> 3] >> (7 - (i & 7))) & 1; }
 export const sphere = (lat: number, lon: number, r: number): [number, number, number] => { const a = lat * Math.PI / 180, o = lon * Math.PI / 180; return [Math.cos(a) * Math.sin(o) * r, Math.sin(a) * r + 1, Math.cos(a) * Math.cos(o) * r]; };
 type P = [number, number, number, number, number]; // x y z guld lys
-/** Hammeren: et eget geometrisk tegn. Hovedet er kløvet af et lyn, skaftet peger opad som på vikingetidens vedhæng. */
-export const HAMMER = {
-  head: [[-7.6, -1.2], [-6.2, -4.9], [-1.5, -6.3], [0, -7.5], [1.5, -6.3], [6.2, -4.9], [7.6, -1.2], [5.7, .9], [1.7, .9], [1.7, 1.7], [-1.7, 1.7], [-1.7, .9], [-5.7, .9]] as [number, number][],
-  shaft: [[-.95, 1.7], [-.95, 7.2], [-1.7, 8.1], [0, 10], [1.7, 8.1], [.95, 7.2], [.95, 1.7]] as [number, number][],
-  bolt: [[1.35, .9], [-1.05, -2.6], [.45, -2.75], [-.9, -6.6], [1.5, -1.9], [.05, -1.75]] as [number, number][],
-};
 const inside = (x: number, y: number, p: [number, number][]) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 const edge = (p: [number, number][], open = false): [number, number] => { const n = p.length - (open ? 1 : 0), ls: number[] = []; let s = 0; for (let i = 0; i < n; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); ls.push(s); } const t = R() * s, i = ls.findIndex((l) => l >= t), a = p[i], b = p[(i + 1) % p.length], f = (ls[i] - t) / Math.hypot(b[0] - a[0], b[1] - a[1]); return [b[0] + (a[0] - b[0]) * f, b[1] + (a[1] - b[1]) * f]; };
 const seg = (a: number[], b: number[], j = .05): [number, number, number] => { const t = R(); return [a[0] + (b[0] - a[0]) * t + (R() - .5) * j, a[1] + (b[1] - a[1]) * t + (R() - .5) * j, a[2] + (b[2] - a[2]) * t + (R() - .5) * j]; };
@@ -19,11 +14,7 @@ const seg = (a: number[], b: number[], j = .05): [number, number, number] => { c
 function hammer(ring: boolean): P {
   const r = R();
   if (ring && r < .30) { const a = R() * PI2, k = R() < .55 ? 12.6 : R() < .6 ? 13.3 : 11.9; if (k === 11.9 && Math.floor(a / PI2 * 72) % 2) return hammer(ring); return [Math.cos(a) * k, Math.sin(a) * k + 1.2, (R() - .5) * .5, 1, 1]; }
-  const z = (R() - .5) * 2.4;
-  if (r < .56) { const [x, y] = edge(R() < .72 ? HAMMER.head : HAMMER.shaft); return [x, y + 1.2, R() < .5 ? z : Math.sign(z) * 1.2, R() < .8 ? 1 : 0, 1]; }
-  if (r < .74) { const [x, y] = edge(HAMMER.bolt); return [x, y + 1.2, 1.35 * (R() < .8 ? 1 : -1), 0, 2]; }
-  for (let k = 0; k < 30; k++) { const x = (R() - .5) * 15.4, y = -7.6 + R() * 17.8; if (inside(x, y, HAMMER.bolt)) return [x, y + 1.2, 1.3, 0, 2]; if (inside(x, y, HAMMER.head) || inside(x, y, HAMMER.shaft)) return [x, y + 1.2, Math.sign(z) * 1.2, R() < .35 ? 1 : 0, 0]; }
-  return [0, 1.2, 0, 1, 1];
+  const [x, y, z] = hull(); return [x, y, z, R() < .12 ? 1 : 0, 0];
 }
 const HOUSE = (() => { const L: [number[], number[], number][] = [], q = (a: number[], b: number[], g = 0) => L.push([a, b, g]), X = 8.5, Z = 5.6, box = (y0: number, y1: number, g: number) => { for (const y of [y0, y1]) { q([-X, y, Z], [X, y, Z], g); q([-X, y, -Z], [X, y, -Z], g); q([-X, y, -Z], [-X, y, Z], g); q([X, y, -Z], [X, y, Z], g); } for (const x of [-X, X]) for (const z of [-Z, Z]) q([x, y0, z], [x, y1, z], g); };
   box(-8.6, -5.6, 0); box(-5.4, -.9, 0); box(-.7, 3.4, 0); for (const x of [-X - .7, X + .7]) { q([x, 3.2, Z + .8], [x, 9.4, 0], 1); q([x, 3.2, -Z - .8], [x, 9.4, 0], 1); } q([-X - .7, 9.4, 0], [X + .7, 9.4, 0], 1); q([-X - .7, 3.2, Z + .8], [X + .7, 3.2, Z + .8], 1); q([-X - .7, 3.2, -Z - .8], [X + .7, 3.2, -Z - .8], 1);

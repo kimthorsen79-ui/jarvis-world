@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { bands, level, visemes } from './audio';
 import { Avatar, NOISE } from './avatar';
+import { Hammer, pose } from './hammer';
 import { make, nodes, sphere, type Node, type Shape } from './shapes';
 import type { Phase } from './store';
 import { TASKS, type Task } from './task';
@@ -33,7 +34,7 @@ export class Core {
   private r: THREE.WebGLRenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(26, 1, 1, 400); private comp!: EffectComposer; private bloom!: UnrealBloomPass; private grade!: ShaderPass; private rt: THREE.WebGLRenderTarget | null = null;
   private root = new THREE.Group(); private form = new THREE.Group(); private gyro: THREE.Group[] = []; private holo = new THREE.Group(); private key!: THREE.DirectionalLight; private spark!: THREE.PointLight; private rimB!: THREE.DirectionalLight; private rimG!: THREE.DirectionalLight;
   private tb = new THREE.DataTexture(bands, 64, 1, THREE.RedFormat); private smooth = { open: 0, wide: 0, round: 0, shut: 0, sib: 0 };
-  private u = { tt: { value: 0 }, lv: { value: 0 }, energy: { value: 0 }, think: { value: 0 }, err: { value: 0 }, pulse: { value: 0 }, goldP: { value: 0 }, eyeOn: { value: 0 }, eyeA: { value: new THREE.Color(...TASKS.ro.a) }, eyeB: { value: new THREE.Color(...TASKS.ro.b) }, hot: { value: new THREE.Color(1, .22, .05) }, bd: { value: this.tb }, flow: { value: 0 }, off: { value: 0 }, px: { value: 1 }, born: { value: 0 }, day: { value: 1 } };
+  private u = { tt: { value: 0 }, lv: { value: 0 }, energy: { value: 0 }, think: { value: 0 }, err: { value: 0 }, pulse: { value: 0 }, goldP: { value: 0 }, eyeOn: { value: 0 }, eyeA: { value: new THREE.Color(...TASKS.ro.a) }, eyeB: { value: new THREE.Color(...TASKS.ro.b) }, hot: { value: new THREE.Color(1, .22, .05) }, bd: { value: this.tb }, flow: { value: 0 }, off: { value: 0 }, px: { value: 1 }, born: { value: 0 }, day: { value: 1 }, storm: { value: 0 } };
   avatar = new Avatar(this.u); private pu!: Record<string, THREE.IUniform>; private points!: THREE.Points; private dust!: THREE.Points; private arcs: { m: THREE.Mesh; life: number; u: Record<string, THREE.IUniform> }[] = []; private shards!: THREE.InstancedMesh; private bif!: THREE.Mesh;
   private tex: Partial<Record<Shape, THREE.DataTexture>> = {}; private from: Shape = 'emblem'; to: Shape = 'emblem'; private next: Shape | null = null; private p = 1; private rate = 1; private ns: Node[] = []; private turnA = 0; private turnB = 0; private spinTo: number | null = null;
   private last = 0; private raf = 0; private dt = 16; private ratio = 1; private tick = 0; private place = { x: 0, y: 0, k: 1 }; private want = { x: 0, y: 0, k: 1 }; private mouse = { x: 0, y: 0 }; private mx = 0; private my = 0; private speed = .1; private exec = 0; private rift = 0; private riftGoal = 0; private slow = 0;
@@ -45,7 +46,7 @@ export class Core {
     this.r.toneMapping = THREE.ACESFilmicToneMapping; this.r.toneMappingExposure = 1.05; this.r.setClearColor(0x020408); this.r.shadowMap.type = THREE.PCFShadowMap;
     const gl = this.r.getContext(), d = gl.getExtension('WEBGL_debug_renderer_info'); this.gpu = d ? String(gl.getParameter(d.UNMASKED_RENDERER_WEBGL)).replace(/^ANGLE \([^,]*, /, '').replace(/ \(0x.*| Direct3D.*|,.*$/g, '') : '';
     this.tb.magFilter = this.tb.minFilter = THREE.LinearFilter;
-    this.scene.add(this.root, this.holo); this.root.add(this.form); this.form.add(this.avatar.group); this.stage(); this.swarm(); this.lights();
+    this.scene.add(this.root, this.holo); this.root.add(this.form); this.form.add(this.avatar.group); this.stage(); this.swarm(); this.lights(); this.hammer = new Hammer(this.u, NOISE, this.scene.environment); this.form.add(this.hammer.mesh);
     this.q = this.first(); this.apply();
     new ResizeObserver(() => this.size()).observe(canvas);
     addEventListener('pointermove', (e) => { this.mouse = { x: e.clientX / innerWidth - .5, y: e.clientY / innerHeight - .5 }; }, { passive: true });
@@ -80,12 +81,12 @@ export class Core {
   }
   private stage() {
     // Rummet: dyb tåge og lyskegler, der bliver brudt af støv.
-    const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { ...this.u, asp: { value: 1 }, c: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 v;void main(){v=position.xy;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: `varying vec2 v;uniform float tt,energy,err,asp,born,lv,think;uniform vec3 hot;uniform vec2 c;` + NOISE + `
+    const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthWrite: false, depthTest: false, uniforms: { ...this.u, asp: { value: 1 }, c: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 v;void main(){v=position.xy;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: `varying vec2 v;uniform float tt,energy,err,asp,born,lv,think,storm;uniform vec3 hot;uniform vec2 c;` + NOISE + `
       float cone(vec2 p,vec2 o,vec2 d,float w){vec2 q=p-o;float a=dot(q,d);float s=abs(q.x*d.y-q.y*d.x);return exp(-pow(s/(w*(.18+a)),2.))*smoothstep(-.1,.4,a)*exp(-a*.75);}
       void main(){vec2 p=vec2(v.x*asp,v.y),q=p-c;float r=length(q*vec2(1.,.92));q.x/=max(1.,asp/1.9);r=length(q*vec2(1.,.92));vec3 deep=vec3(.0024,.0088,.0165),blk=vec3(.0006,.0012,.0024);float n=fbm(vec3(q*1.5+vec2(tt*.012,0.),tt*.022)),m=fbm(vec3(q*3.6-vec2(0.,tt*.02),tt*.03+5.));
       vec3 col=mix(blk,deep,exp(-r*r*.9)*(.75+n*1.1));col+=vec3(.0,.030,.062)*pow(n,2.2)*exp(-r*r*.7)*(.55+energy*.6+lv*.8);col+=vec3(.040,.022,.008)*pow(m,3.)*exp(-pow(length(q-vec2(-.8,-.2)),2.)*2.2);
       float a=cone(p,c+vec2(-1.2,1.35),normalize(vec2(.72,-1.)),.34),b=cone(p,c+vec2(1.5,.9),normalize(vec2(-1.,-.36)),.22);col+=(vec3(.022,.034,.044)*a+vec3(.0,.032,.066)*b)*(.45+.9*m)*born;
-      col=mix(col,col.brg*vec3(1.4,.35,.2)+hot*.010*exp(-r*r),err*.75);gl_FragColor=vec4(col*min(1.,.25+born),1.);}` })); bg.frustumCulled = false; bg.renderOrder = -10; bg.name = 'bg'; this.scene.add(bg);
+      col+=vec3(.045,.11,.24)*storm*(pow(n,2.4)*1.5+pow(m,3.)*.9)*exp(-r*r*.32);col=mix(col,col.brg*vec3(1.4,.35,.2)+hot*.010*exp(-r*r),err*.75);gl_FragColor=vec4(col*min(1.,.25+born),1.);}` })); bg.frustumCulled = false; bg.renderOrder = -10; bg.name = 'bg'; this.scene.add(bg);
     for (const [k, [R, ticks, arc, tx, ty]] of RINGS.entries()) {
       const s = R + 1.2, m = new THREE.Mesh(new THREE.PlaneGeometry(s * 2, s * 2), this.mat('varying vec2 v;varying vec3 w;uniform float S;void main(){v=(uv*2.-1.)*S;vec4 m=modelViewMatrix*vec4(position,1.);w=(m.xyz-modelViewMatrix[3].xyz)/length(modelViewMatrix[0].xyz);gl_Position=projectionMatrix*m;}',
         `varying vec2 v;varying vec3 w;uniform float R,N,A,K;float ln(float x,float w){float f=fwidth(x)*1.1;w=max(w,f*.55);return smoothstep(w+f,w-f*.2,abs(x));}
@@ -141,6 +142,7 @@ export class Core {
     if (s === 'ansigt' && !this.avatar.ready) return; if (s === (this.next ?? this.to)) return;
     if (this.p < 1) { this.next = s; this.rate = 3.2; return; }
     this.from = this.to; this.to = s; this.pu.fA.value = this.shape(this.from); this.pu.fB.value = this.shape(s); this.turnA = this.turnB; this.turnB = s === 'fly' ? -.55 : s === 'kalender' ? .18 : s === 'hus' ? -.5 : s === 'klode' ? -.35 : 0; this.p = 0; this.rate = fast || this.calm ? 1.7 : 1;
+    if (this.from === 'emblem' && s === 'ansigt') this.smite(1.2);
     if (this.from === 'ansigt' || s === 'ansigt') this.onStrike(.35);
   }
   /** Bifrost. 0 lukket, 1 helt åben. */
@@ -149,6 +151,18 @@ export class Core {
   strike(k = 1) { this.u.pulse.value = Math.max(this.u.pulse.value, k * .6); this.avatar.startle(k); if (this.bolts && !this.calm) for (let i = 0; i < 3; i++) this.arc(true); this.onStrike(k); }
   /** Drejer kloden til en destination og lader den lyse op. */
   spin(lon: number | null, lat = 0) { const v = lon === null ? null : sphere(lat, lon, 1); (this.pu.hp.value as THREE.Vector4).set(v?.[0] ?? 0, (v?.[1] ?? 1) - 1, v?.[2] ?? 0, v ? 1 : 0); this.spinTo = lon === null ? null : lon * Math.PI / 180; }
+  private sky = 0; private echo = 0; private fresh = false; private up = new THREE.Vector3(0, 1, 0); private pose = pose; private hammer!: Hammer;
+  /** Nedslag: lynet slår fra skyerne ned i hammeren og springer videre til ringen. */
+  smite(k=1){if(!this.bolts||this.calm)return;const T=new THREE.Vector3(),at=(x:number,y:number,z:number)=>{const p=this.pose([x,y,z]);return T.set(...p).applyAxisAngle(this.up,-this.pu.rb.value).clone()},o=(Math.random()-.5)*9,hit=at(o,10.2,.5);
+    this.bolt(new THREE.Vector3(o*1.6+(Math.random()-.5)*16,34,-6),hit,.22*k,.62);this.bolt(new THREE.Vector3(o+(Math.random()-.5)*26,32,-9),hit,.15*k,.42);
+    for(const m of[-1,1])if(Math.random()<.8)this.bolt(hit,at(m*7.9,3+Math.random()*4,3.6),.11*k,.5);const an=Math.random()*6.283;this.bolt(hit,new THREE.Vector3(Math.cos(an)*12.6,1.2+Math.sin(an)*12.6,0),.12*k,.4);
+    this.u.storm.value=k;this.echo=.13;this.u.pulse.value=Math.max(this.u.pulse.value,.22*k);this.spark.intensity=Math.max(this.spark.intensity,1100*k)}
+  private bolt(A:THREE.Vector3,B:THREE.Vector3,w:number,life:number){const a=this.arcs.slice(0,PROFILES[this.q].arcs).find((x)=>x.life<=0);if(!a)return;(a.u.A.value as THREE.Vector3).copy(A);(a.u.B.value as THREE.Vector3).copy(B);a.u.wd.value=w;a.life=life;a.u.sd.value=Math.random()*99;a.m.visible=true}
+  private forge(s:number){const mine=(x:Shape)=>x==='emblem'||x==='hammer',h=mine(this.to),k=(h&&mine(this.from)?1:h?ease((this.p-.5)/.5):mine(this.from)?1-ease(this.p/.4):0)*ease((this.u.born.value-.25)/.8),H=this.hammer;H.u.dis.value=k>=.999?0:1.02*(1-k);H.mesh.visible=k>.004;H.mesh.rotation.y=-(h?this.pu.rb.value:this.pu.ra.value);
+    this.u.storm.value*=Math.exp(-s*6);if(this.echo>0&&(this.echo-=s)<=0)this.u.storm.value=Math.max(this.u.storm.value,.7);
+    if(!h||k<.98){this.sky=.35;this.fresh=true;return}
+    if((this.sky-=s)<=0){this.sky=4.5+Math.random()*5;this.smite();if(this.fresh&&this.to==='hammer')this.onStrike(.6);this.fresh=false}
+    if(this.bolts&&!this.calm&&Math.random()<s*.9){const e=()=>new THREE.Vector3(...this.pose([(Math.random()<.5?-1:1)*(3+Math.random()*4.6),5.7+(Math.random()-.5)*8,4.3])).applyAxisAngle(this.up,-this.pu.rb.value);this.bolt(e(),e(),.06,.3)}}
   private arc(big = false) {
     const a = this.arcs.slice(0, PROFILES[this.q].arcs).find((x) => x.life <= 0); if (!a) return; const R = RINGS[Math.floor(Math.random() * 3)][0], an = Math.random() * 6.283, face = this.to === 'ansigt';
     (a.u.A.value as THREE.Vector3).copy(face ? this.avatar.shardAt : new THREE.Vector3((Math.random() - .5) * 8, 1 + (Math.random() - .5) * 8, 8)); if (!big && Math.random() < .6) (a.u.A.value as THREE.Vector3).set(Math.cos(an + .5) * R, 1 + Math.sin(an * 2) * 3, Math.sin(an + .5) * R);
@@ -190,6 +204,7 @@ export class Core {
     const rot = { klode: .16, hus: .14, net: .10, boelge: .06, sky: .05, emblem: 0, hammer: .0, fly: 0, kalender: 0, lyn: 0, ansigt: 0 } as Record<Shape, number>; this.turnB += s * rot[this.to] * slow; if (this.to === 'klode' && this.spinTo !== null) this.turnB += (Math.atan2(Math.sin(this.spinTo - this.turnB), Math.cos(this.spinTo - this.turnB))) * (1 - Math.exp(-s * 2.2)); pu.ra.value = this.turnA += s * rot[this.from] * slow; pu.rb.value = this.turnB + (['emblem', 'hammer', 'fly', 'kalender', 'lyn'].includes(this.to) ? Math.sin(t * .5) * .22 : 0);
     const c = 1 - Math.exp(-s * 2.6); this.mx += (this.mouse.x - this.mx) * c; this.my += (this.mouse.y - this.my) * c;
     this.avatar.animate(s * (this.calm ? .8 : 1), this.phase, lv, this.smooth, { x: this.mx, y: this.my }, this.calm, !this.awake);
+    this.forge(s);
     // Ringe, fragmenter og lyn
     this.gyro.forEach((g, i) => { const [, , , tx, ty, v] = RINGS[i]; g.children[0].rotation.z += s * v * (.25 + (this.speed += (m.spin - this.speed) * k * .2) * 1.9) * slow; g.rotation.x = tx + Math.sin(t * .13 + i) * .10; g.rotation.y = ty + Math.cos(t * .11 + i * 1.7) * .14; });
     const out = 1 - fg; for (let i = 0; i < 90; i++) { const [a, b, d, f, h] = this.seed[i], side = i % 2 ? 1 : -1, l = (h + t * .012 * (1 + a)) % 1, x = side * (5.5 + a * 9.5) * (1 + l * .35 + out * .5), y = -15 + b * 7 + l * 9 + out * 3, z = -8 + d * 11; this.o.position.set(x, y, z); this.o.rotation.set(t * .16 * (a + .3) + b * 6, t * .13 * (b + .2) + d * 6, f * 6); this.o.scale.setScalar((.10 + f * f * .52) * Math.sin(l * Math.PI) * Math.min(1, u.born.value) * (1 - out * .55)); this.o.updateMatrix(); this.shards.setMatrixAt(i, this.o.matrix); } this.shards.instanceMatrix.needsUpdate = true;
