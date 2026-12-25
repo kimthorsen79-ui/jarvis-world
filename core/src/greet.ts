@@ -1,16 +1,16 @@
 /** Velkomsten: skifter efter tidspunkt, dag og hvor længe det er siden sidst. Han påstår aldrig noget, han ikke ved. {n} er navnet. */
 export type Visit = { user: string; alerts: { text: string }[]; finds: number; last: number; used: string[]; now: Date };
-const NIGHT = ['Stadig vågen, {n}? Så er vi to.', 'Det er sent, {n}. Skal vi klare det hurtigt?', 'Hej {n}. Jeg dæmper stemmen lidt. Hvad har du brug for?', 'Kan du ikke sove, {n}?', 'Godnat eller godmorgen, {n}? Den er på vippen.', 'Natholdet er på plads. Hvad så, {n}?'];
-const MORNING = ['Godmorgen, {n}. Sovet godt?', 'Morgen, {n}. Sig til, når kaffen virker.', 'Godmorgen. Skal vi tage dagen fra en ende af, {n}?', 'Så er vi i gang igen, {n}. Godmorgen.', 'Morgen, {n}. Vil du have overblikket, eller skal du lige vågne først?', 'Godmorgen, {n}. Jeg har været oppe hele natten, så bare spørg.'];
-const FORENOON = ['Hej {n}. Hvordan går formiddagen?', 'Der var du, {n}. Hvad skal vi have styr på?', 'Formiddag, {n}. Jeg er klar, når du er.', 'Hej {n}. Hvad står først på listen?'];
-const NOON = ['Hej {n}. Har du husket at spise?', 'Middagstid, {n}. Pause, eller kører vi videre?', 'Hej {n}. Halvdelen af dagen er klaret.'];
-const AFTERNOON = ['Hej {n}. Hvordan har dagen været indtil nu?', 'Eftermiddag, {n}. Hvad mangler vi?', 'Godt at se dig, {n}. Hvad er planen?', 'Hej {n}. Er der noget, jeg kan tage fra dig?'];
-const EVENING = ['Godaften, {n}. Hvordan har du haft det i dag?', 'Aften, {n}. Skal vi lukke dagen ned, eller er du lige begyndt?', 'Godaften. Sæt dig ned, {n}, jeg er her.', 'Hej {n}. Lang dag?', 'Godaften, {n}. Noget, vi skal have klar til i morgen?', 'Så er det aften, {n}. Hvad har du lyst til?'];
-const ANY = ['Der er du jo, {n}.', 'Hej {n}. Hvad har du på hjerte?', 'Jeg lytter, {n}.', 'Hej {n}. Hvad kunne du bruge lige nu?', 'Goddag, {n}. Hammeren er lagt fra mig, du har min fulde opmærksomhed.', 'Hvad så, {n}?', 'Godt, du kom, {n}. Det var ved at blive lidt stille.', 'Til tjeneste, {n}. Og ja, jeg har redt skægget.', 'Hej {n}. Skal vi lave noget sjovt eller noget fornuftigt?', 'Fortæl, {n}. Hvad er vi i gang med?'];
-const AGAIN = ['Det var hurtigt, {n}. Glemte vi noget?', 'Tilbage igen. Hvad kom du i tanke om, {n}?', 'Ja, {n}?', 'Hej igen, {n}.', 'Jeg nåede knap at blinke, {n}.', 'Jeg er her stadig, {n}.', 'Hvor kom vi fra, {n}?', 'Okay, {n}, runde to.', 'Kan du ikke undvære mig, {n}?'];
-const LONG = ['Det er et par dage siden, {n}. Godt at se dig igen.', 'Der var du, {n}. Jeg var begyndt at tale med støvsugeren.', 'Længe siden, {n}. Hvordan går det?', 'Hej {n}. Du har været savnet.'];
-const FRIDAY = ['Hej {n}. Fredag. Vi klarede den.', 'Fredag, {n}. Er du gået på weekend endnu?'], MONDAY = ['Mandag, {n}. Vi tager den stille og roligt.', 'Ny uge, {n}. Hvor begynder vi?'], WEEKEND = ['God weekend, {n}. Slapper vi af, eller har du et projekt?', 'Hej {n}. Weekend. Ingen hast herfra.'];
-const YULE = ['Glædelig jul, {n}.', 'Glædelig jul, {n}. Er der mere and?', 'God jul, {n}. Selv Thor holder fri i dag. Næsten.'], NEWYEAR = ['Godt nytår, {n}.', 'Godt nytår, {n}. Skal vi gøre det endnu bedre i år?'];
+const NIGHT = ['Godaften, {n}. Det er blevet sent.', 'Så sent oppe, {n}. Hvad kan jeg klare for dig?', 'Jeg skal nok tale sagte, {n}.', 'Jeg er vågen, {n}. Det er jeg som regel.', 'Natten er stille, {n}. Sig endelig til.'];
+const MORNING = ['Godmorgen, {n}.', 'Godmorgen, {n}. Jeg er klar, når du er.', 'Godmorgen, {n}. Ønsker du dagens overblik?', 'Godmorgen, {n}. Tag dig god tid.', 'Godmorgen, {n}. Kaffen må du desværre selv stå for.'];
+const FORENOON = ['God formiddag, {n}.', 'God formiddag, {n}. Hvad skal vi have ordnet?', 'God formiddag, {n}. Jeg står til rådighed.'];
+const NOON = ['Goddag, {n}. Det er ved at være frokosttid.', 'Goddag, {n}. Jeg holder stillingen, mens du spiser.', 'Goddag, {n}. Hvad kan jeg tage mig af?'];
+const AFTERNOON = ['God eftermiddag, {n}.', 'God eftermiddag, {n}. Hvad kan jeg tage mig af?', 'God eftermiddag, {n}. Er der noget, jeg skal have på plads inden aften?'];
+const EVENING = ['Godaften, {n}.', 'Godaften, {n}. Jeg står til rådighed.', 'Godaften, {n}. Ønsker du ro eller musik?', 'Godaften, {n}. Skal vi se på dagen i morgen?', 'Godaften, {n}. Lad mig tage resten.'];
+const ANY = ['Til tjeneste, {n}.', 'Goddag, {n}. Hvad ønsker du?', 'Jeg lytter, {n}.', 'Godt at se dig, {n}.', 'Hvad kan jeg gøre for dig, {n}?', 'Jeg er klar, {n}.', 'Hammeren er lagt til side, {n}. Du har min fulde opmærksomhed.'];
+const AGAIN = ['Ja, {n}.', 'Jeg er her, {n}.', 'Velkommen tilbage, {n}.', 'Hvad mere kan jeg gøre, {n}?', 'Jeg lytter, {n}.', 'Igen til tjeneste, {n}.', 'Var der mere, {n}?', 'Jeg gik ingen steder, {n}.'];
+const LONG = ['Velkommen tilbage, {n}. Det er et par dage siden.', 'Godt at have dig tilbage, {n}.', 'Det er længe siden, {n}. Jeg har holdt pladsen varm.'];
+const FRIDAY = ['God fredag, {n}. Ugen er næsten i mål.', 'Så er det fredag, {n}. Velfortjent.'], MONDAY = ['God mandag, {n}. Vi tager én ting ad gangen.', 'En ny uge, {n}. Hvor ønsker du at begynde?'], WEEKEND = ['God weekend, {n}.', 'God weekend, {n}. Der er ingen hast herfra.'];
+const YULE = ['Glædelig jul, {n}.', 'Glædelig jul, {n}. Jeg holder opsyn, så du kan holde fri.', 'God jul, {n}. Sig til, hvis der mangler noget.'], NEWYEAR = ['Godt nytår, {n}.', 'Godt nytår, {n}. Jeg ser frem til det.'];
 /** Linjer, der passer lige nu. De særlige vægter mest, men de almindelige er altid med. */
 export function lines(v: Visit): string[] {
   const h = v.now.getHours(), d = v.now.getDay(), m = v.now.getMonth() + 1, day = v.now.getDate(), gone = v.last ? v.now.getTime() - v.last : 0;
@@ -21,9 +21,9 @@ export function lines(v: Visit): string[] {
 const named = (t: string, n: string) => n ? t.replaceAll('{n}', n) : t.replace(/,? \{n\}/g, '').replace(/\{n\}/g, '');
 /** Vælger en linje, han ikke har brugt for nylig. En alarm eller et forslag fra mailen nævnes, fordi det er rigtigt og nyttigt. */
 export function greet(v: Visit, rnd = Math.random): { text: string; used: string[] } {
-  const all = lines(v), fresh = all.filter((l) => !v.used.includes(l)), old = [...all].sort((a, b) => v.used.indexOf(a) - v.used.indexOf(b)).slice(0, Math.max(1, all.length >> 1));
+  const all = lines(v), fresh = all.filter((l) => !v.used.includes(l)), old = [...all].sort((a, b) => v.used.indexOf(a) - v.used.indexOf(b)).slice(0, Math.max(1, Math.floor(all.length / 3)));
   const pool = fresh.length ? fresh : old, pick = pool[Math.floor(rnd() * pool.length)], used = [...v.used.filter((l) => l !== pick), pick].slice(-40);
-  if (v.alerts.length) return { text: named(`Hej {n}. Se lige her først: ${v.alerts[0].text.replace(/[.!]*$/, '')}.`, v.user), used: v.used };
+  if (v.alerts.length) return { text: named(`Undskyld, {n}. Du bør se dette først: ${v.alerts[0].text.replace(/[.!]*$/, '')}.`, v.user), used: v.used };
   const tip = v.finds > 0 && rnd() < .6 ? (v.finds === 1 ? ' Der ligger et forslag fra din mail, når du har tid.' : ` Der ligger ${v.finds} forslag fra din mail, når du har tid.`) : '';
   return { text: named(pick, v.user) + tip, used };
 }
