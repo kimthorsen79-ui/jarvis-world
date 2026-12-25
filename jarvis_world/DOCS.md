@@ -71,6 +71,10 @@ Scriptet `script.jarvis_verden` sender hændelsen `jarvis_world_command` og vent
 2. Slet scriptet `jarvis_verden`.
 Intet andet i Home Assistant er ændret. Backuppen "Før JARVIS World Command Center 3.0" fra 21. december 2026 kan gendannes under Indstillinger, System, Backup.
 
+## Taletempo (5.9.2)
+
+JARVIS taler 20 procent hurtigere end stemmens eget tempo. Sig "tal hurtigere", "tal langsommere" eller "tal normalt" for at ændre det. Skærmen husker valget. Det gælder tale på skærmen, ikke på højttalere.
+
 ## Velkomst og blik (5.9.1)
 
 JARVIS hilser forskelligt efter tidspunkt, dag og hvor længe det er siden sidst. Skærmen husker de seneste hilsner, så han ikke gentager sig. En aktiv alarm bliver altid nævnt først. Han ser på dig, uanset hvor på skærmen han står, og kigger kun kort væk.
