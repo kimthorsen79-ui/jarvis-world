@@ -1,5 +1,6 @@
 import * as audio from './audio';
-import { get, guess, save, set, type Kind, type Phase, type State } from './store';
+import { greet } from './greet';
+import { get, guess, keep, save, set, type Kind, type Phase, type State } from './store';
 import * as sfx from './sfx';
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 let globe = false, trip = 0, destT = 0;
@@ -148,6 +149,10 @@ export async function mic(on: boolean) {
   try { await audio.unlock(); await audio.micOn(() => void wakeUp(), (why) => set({ mic: 'fejl', micNote: why })); set({ mic: 'venter', micNote: '' }); }
   catch (e) { set({ mic: 'fejl', micNote: (e as Error).message }); }
 }
+function welcome() {
+  let used: string[] = []; try { used = JSON.parse(keep('hilsner', '[]')); } catch { /* begynd forfra */ } const now = new Date();
+  const g = greet({ user: get().user, alerts: get().alerts, finds: get().finds, last: +keep('sidst', '0'), used, now }); save('hilsner', JSON.stringify(g.used)); save('sidst', String(now.getTime())); return g.text;
+}
 export async function start(withMic: boolean) {
   set({ awake: true }); try { await audio.unlock(); } catch { /* uden lyd */ }
   if (get().kind !== 'mobil') document.documentElement.requestFullscreen?.().catch(() => {});
@@ -155,7 +160,7 @@ export async function start(withMic: boolean) {
   // Opstart: emblemet opløses, ansigtet samles, øjnene tændes, og så hilser han. Et klik eller Esc springer over.
   const mine = ++turn; set({ boot: true }); sfx.activate(); const m = withMic ? mic(true) : Promise.resolve();
   for (let i = 0; i < 34 && get().boot; i++) await pause(100); await m; if (mine !== turn) return set({ boot: false });
-  const line = !get().online ? 'Jeg har ikke forbindelse til Home Assistant endnu.' : `Velkommen${get().user ? ', ' + get().user : ''}. Hvad kan jeg gøre for dig?`;
+  const line = !get().online ? 'Jeg har ikke forbindelse til Home Assistant endnu.' : welcome();
   set({ reply: line, boot: false }); spoken = withMic; more = true; rounds = 0; if (loud() && get().online) await say(line); if (mine === turn) await after(mine);
 }
 export const setKind = (k: Kind) => { save('kind', k); set({ kind: k }); if (k === 'tv') audio.micOff(); report(); };

@@ -27,7 +27,7 @@ export class Avatar {
   surface: Float32Array = new Float32Array(0); shardAt = new THREE.Vector3(); eyeAt: THREE.Vector3[] = [];
   private names: string[] = []; private w: Record<string, number> = {}; private goal: Record<string, number> = {};
   private lidU = { value: 1 }; private eyes: THREE.Mesh[] = []; private strands: { g: THREE.BufferGeometry; n: number }[] = [];
-  private blinkT = 2; private blinkP = 1; private gaze = { x: 0, y: 0, tx: 0, ty: 0, t: 0 }; private tm = 0; private smile = 0; private jolt = 0; private nod = 0;
+  private blinkT = 2; private blinkP = 1; private gaze = { x: 0, y: 0, tx: 0, ty: 0, t: 0, hx: 0, hy: 0, off: false }; private tm = 0; private smile = 0; private jolt = 0; private nod = 0;
   u: Record<string, THREE.IUniform>;
   constructor(shared: Record<string, THREE.IUniform>) {
     this.u = { ...shared, mT: { value: null }, mN: { value: null }, mI: { value: new Array(SLOTS).fill(0) }, mW: { value: new Array(SLOTS).fill(0) }, dis: { value: 1.1 }, f1: { value: null }, f2: { value: null }, s1: { value: null }, s2: { value: null }, sway: { value: new THREE.Vector3() } };
@@ -166,16 +166,18 @@ export class Avatar {
   startle(k = 1) { this.jolt = k; }
   happy() { this.smile = 1; }
   /** Ét skridt: blik, blink, mimik og læber. `vis` er målt på den lyd, der faktisk afspilles. */
-  animate(s: number, phase: Phase, lv: number, vis: Visemes, look: { x: number; y: number }, calm: boolean, asleep: boolean) {
+  animate(s: number, phase: Phase, lv: number, vis: Visemes, look: { x: number; y: number; ax: number; ay: number; v: number; side: number }, calm: boolean, asleep: boolean) {
     if (!this.ready) return; this.tm += s; const t = this.tm, g = this.goal, talk = phase === 'taler', think = phase === 'analyse' || phase === 'henter' || phase === 'modtager', n = (f: number, o: number) => Math.sin(t * f + o) * .6 + Math.sin(t * f * 2.3 + o * 3) * .4;
     for (const k of this.names) g[k] = 0;
     // Blink med naturlig rytme, oftere under tale
     this.blinkT -= s * (talk ? 1.35 : 1); if (this.blinkT < 0) { this.blinkP = 0; this.blinkT = Math.random() < .14 ? .28 : 2.2 + Math.random() * 4.2; }
     this.blinkP = Math.min(1, this.blinkP + s / .24); const b = this.blinkP < .32 ? this.blinkP / .32 : Math.max(0, 1 - (this.blinkP - .32) / .68), lid = Math.max(b * b * (3 - 2 * b), asleep ? 1 : 0);
-    // Blikket springer lidt, hviler og følger brugeren
-    const z = this.gaze; z.t -= s; if (z.t < 0) { z.t = .5 + Math.random() * (think ? 1.1 : 2.6); const a = think ? .16 : talk ? .05 : .075; z.tx = (Math.random() - .5) * a * 2 + (think ? (Math.random() < .5 ? -.2 : .16) : 0); z.ty = (Math.random() - .5) * a + (think ? .12 : 0); }
-    const gx = z.tx + (think ? 0 : look.x * .42), gy = z.ty + (think ? 0 : -look.y * .24), kk = 1 - Math.exp(-s * 26); z.x += (gx - z.x) * kk; z.y += (gy - z.y) * kk;
-    this.lidU.value = 1 - lid; this.eyes.forEach((e) => { e.rotation.y = z.x; e.rotation.x = -z.y; });
+    // Øjenkontakt er udgangspunktet. Indimellem kigger han kort væk, som mennesker gør. Øjnene retter op for hovedets drejning.
+    const z = this.gaze; z.t -= s; if (z.t < 0) { const r = Math.random; if (think) { z.off = true; z.t = .5 + r() * 1.1; z.tx = (r() < .5 ? -.24 : .18) + (r() - .5) * .16; z.ty = .10 + (r() - .5) * .14; z.hx = z.tx * .4; z.hy = -.05; }
+      else if (!z.off && r() < ((phase === 'lytter') ? .05 : talk ? .18 : .30) * (calm ? .5 : 1)) { z.off = true; z.t = .45 + r() * .85; z.tx = (r() < .7 ? look.side : -look.side) * (.13 + r() * .17); z.ty = (r() - .45) * .16; z.hx = z.tx * .4; z.hy = -z.ty * .3; }
+      else { z.off = false; z.t = 1.8 + r() * 3.2; z.tx = (r() - .5) * .016; z.ty = (r() - .5) * .012; z.hx = (r() - .5) * .16; z.hy = (r() - .5) * .05; } }
+    const lim = (x: number, m: number) => Math.max(-m, Math.min(m, x)), gx = lim(look.ax + z.tx + (think ? 0 : look.x * .30) - this.face.rotation.y, .5), gy = lim(look.ay + z.ty - (think ? 0 : look.y * .18) + this.face.rotation.x, .35), kk = 1 - Math.exp(-s * 26); z.x += (gx - z.x) * kk; z.y += (gy - z.y) * kk;
+    this.lidU.value = 1 - lid; this.eyes.forEach((e) => { e.rotation.y = z.x - e.position.x * look.v; e.rotation.x = -z.y; });
     g.lookDown = Math.max(0, -z.y) * 2.2; g.lookUp = Math.max(0, z.y) * 2.2; g.blinkL = lid * .84 + .20; g.blinkR = lid * .84 + .20;
     g.browInner = .05 + .04 * n(.31, 1); g.browDownL = .30 + .05 * n(.23, 2); g.browDownR = .30 + .05 * n(.21, 4); g.press = .10; g.squint = .16; g.cheekSquint = .05 + .03 * n(.2, 0);
     if (phase === 'lytter') { g.browOuterL = .22; g.browOuterR = .10; g.browInner += .16; g.wide = .26; g.browDownL = g.browDownR = .06; g.squint = .03; }
@@ -188,7 +190,7 @@ export class Avatar {
     act.sort((a, c) => Math.abs(c[1]) - Math.abs(a[1])); const I = this.u.mI.value as number[], Wt = this.u.mW.value as number[]; for (let i = 0; i < SLOTS; i++) { I[i] = (act[i]?.[0] ?? 0) * this.rowsPer; Wt[i] = act[i]?.[1] ?? 0; }
     // Hoved: langsom egenbevægelse, nik i takt med stemmen
     this.jolt = Math.max(0, this.jolt - s * 1.6); this.nod += ((talk ? lv : 0) - this.nod) * (1 - Math.exp(-s * 9)); const c = calm ? .35 : 1, f = this.face, ky = 1 - Math.exp(-s * 3.4), ry = f.rotation.y, rx = f.rotation.x;
-    f.rotation.y += ((n(.17, 0) * .085 * c + (think ? -.10 : look.x * .30)) - f.rotation.y) * ky; f.rotation.x += ((n(.13, 5) * .028 * c + (think ? -.05 : look.y * .13) + this.nod * .07 - this.jolt * .10 + (phase === 'lytter' ? .035 : 0) + (asleep ? .10 : 0)) - f.rotation.x) * ky; f.rotation.z += ((n(.11, 9) * .022 * c + (phase === 'lytter' ? .045 : 0)) - f.rotation.z) * ky; f.position.y = Math.sin(t * .55) * .26 * c;
+    f.rotation.y += ((n(.17, 0) * .045 * c + look.ax * .85 + z.hx * c + (think ? 0 : look.x * .20)) - f.rotation.y) * ky; f.rotation.x += ((n(.13, 5) * .028 * c + -look.ay * .7 + z.hy * c + (think ? 0 : look.y * .09) + this.nod * .07 - this.jolt * .10 + (phase === 'lytter' ? .035 : 0) + (asleep ? .10 : 0)) - f.rotation.x) * ky; f.rotation.z += ((n(.11, 9) * .022 * c + (phase === 'lytter' ? .045 : 0)) - f.rotation.z) * ky; f.position.y = Math.sin(t * .55) * .26 * c;
     const sw = this.u.sway.value as THREE.Vector3; sw.x += (-(f.rotation.y - ry) / Math.max(s, .004) * 1.5 - sw.x) * ky; sw.z += (((f.rotation.x - rx) / Math.max(s, .004)) * 1.5 - sw.z) * ky;
   }
 }

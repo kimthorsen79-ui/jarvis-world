@@ -49,7 +49,7 @@ export class Core {
     this.scene.add(this.root, this.holo); this.root.add(this.form); this.form.add(this.avatar.group); this.stage(); this.swarm(); this.lights(); this.hammer = new Hammer(this.u, NOISE, this.scene.environment); this.form.add(this.hammer.mesh);
     this.q = this.first(); this.apply();
     new ResizeObserver(() => this.size()).observe(canvas);
-    addEventListener('pointermove', (e) => { this.mouse = { x: e.clientX / innerWidth - .5, y: e.clientY / innerHeight - .5 }; }, { passive: true });
+    addEventListener('pointermove', (e) => { this.mouse = { x: e.clientX / innerWidth - .5, y: e.clientY / innerHeight - .5 }; this.touched = performance.now(); }, { passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) cancelAnimationFrame(this.raf); else this.run(); });
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setTimeout(() => location.reload(), 1500); });
   }
@@ -163,6 +163,9 @@ export class Core {
     if(!h||k<.98){this.sky=.35;this.fresh=true;return}
     if((this.sky-=s)<=0){this.sky=4.5+Math.random()*5;this.smite();if(this.fresh&&this.to==='hammer')this.onStrike(.6);this.fresh=false}
     if(this.bolts&&!this.calm&&Math.random()<s*.9){const e=()=>new THREE.Vector3(...this.pose([(Math.random()<.5?-1:1)*(3+Math.random()*4.6),5.7+(Math.random()-.5)*8,4.3])).applyAxisAngle(this.up,-this.pu.rb.value);this.bolt(e(),e(),.06,.3)}}
+  private seen = 0; private touched = -1e9;
+  /** Retningen fra hans øjne til dig, altså kameraet, uanset hvor på skærmen han står. */
+  private aim() {const k=this.root.scale.x,p=this.root.position,e=this.avatar.eyeAt[0],x=this.cam.position.x-p.x,y=this.cam.position.y-p.y-(e?e.y:3)*k,z=this.cam.position.z-p.z-(e?e.z:9)*k,d=Math.hypot(x,z);return{ax:Math.atan2(x,z),ay:Math.atan2(y,d),v:k/d,side:p.x>.5?-1:p.x<-.5?1:Math.random()<.5?-1:1}}
   private arc(big = false) {
     const a = this.arcs.slice(0, PROFILES[this.q].arcs).find((x) => x.life <= 0); if (!a) return; const R = RINGS[Math.floor(Math.random() * 3)][0], an = Math.random() * 6.283, face = this.to === 'ansigt';
     (a.u.A.value as THREE.Vector3).copy(face ? this.avatar.shardAt : new THREE.Vector3((Math.random() - .5) * 8, 1 + (Math.random() - .5) * 8, 8)); if (!big && Math.random() < .6) (a.u.A.value as THREE.Vector3).set(Math.cos(an + .5) * R, 1 + Math.sin(an * 2) * 3, Math.sin(an + .5) * R);
@@ -203,7 +206,8 @@ export class Core {
     const e = this.avatar.face.rotation; (pu.hR.value as THREE.Vector3).set(e.x, e.y, e.z); pu.hY.value = this.avatar.face.position.y;
     const rot = { klode: .16, hus: .14, net: .10, boelge: .06, sky: .05, emblem: 0, hammer: .0, fly: 0, kalender: 0, lyn: 0, ansigt: 0 } as Record<Shape, number>; this.turnB += s * rot[this.to] * slow; if (this.to === 'klode' && this.spinTo !== null) this.turnB += (Math.atan2(Math.sin(this.spinTo - this.turnB), Math.cos(this.spinTo - this.turnB))) * (1 - Math.exp(-s * 2.2)); pu.ra.value = this.turnA += s * rot[this.from] * slow; pu.rb.value = this.turnB + (['emblem', 'hammer', 'fly', 'kalender', 'lyn'].includes(this.to) ? Math.sin(t * .5) * .22 : 0);
     const c = 1 - Math.exp(-s * 2.6); this.mx += (this.mouse.x - this.mx) * c; this.my += (this.mouse.y - this.my) * c;
-    this.avatar.animate(s * (this.calm ? .8 : 1), this.phase, lv, this.smooth, { x: this.mx, y: this.my }, this.calm, !this.awake);
+    this.seen+=((performance.now()-this.touched<1600?1:0)-this.seen)*(1-Math.exp(-s*3));
+    this.avatar.animate(s * (this.calm ? .8 : 1), this.phase, lv, this.smooth, { x: this.mx * this.seen, y: this.my * this.seen, ...this.aim() }, this.calm, !this.awake);
     this.forge(s);
     // Ringe, fragmenter og lyn
     this.gyro.forEach((g, i) => { const [, , , tx, ty, v] = RINGS[i]; g.children[0].rotation.z += s * v * (.25 + (this.speed += (m.spin - this.speed) * k * .2) * 1.9) * slow; g.rotation.x = tx + Math.sin(t * .13 + i) * .10; g.rotation.y = ty + Math.cos(t * .11 + i * 1.7) * .14; });
