@@ -15,6 +15,9 @@ let rec: { chunks: Int16Array[]; spoke: number; quiet: number; t: number; max: n
 let floor = 0.006, pre: Int16Array[] = [];
 export const wave = new Float32Array(256), bands = new Uint8Array(64);
 const time = new Float32Array(1024), freq = new Uint8Array(512);
+/** Hvor hurtigt han taler. 1 er stemmens eget tempo; tonehøjden ændres ikke. */
+let tempo = 1;
+export function pace(k: number) { tempo = k; if (el) { el.preservesPitch = true; el.defaultPlaybackRate = el.playbackRate = k; } }
 let speaking = false, finish: (() => void) | null = null;
 
 export const context = () => ctx as AudioContext | undefined;
@@ -22,7 +25,7 @@ export async function unlock() {
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: 'interactive' });
     voiceA = ctx.createAnalyser(); voiceA.fftSize = 1024; voiceA.smoothingTimeConstant = .6;
-    el = new Audio(); el.preload = 'auto';
+    el = new Audio(); el.preload = 'auto'; pace(tempo);
     ctx.createMediaElementSource(el).connect(voiceA); voiceA.connect(ctx.destination);
     el.onended = el.onerror = () => finish?.();
   }

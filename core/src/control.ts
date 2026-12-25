@@ -107,10 +107,19 @@ async function briefing(m: any) {
   set({ briefing: false }); if (mine !== turn) return; show(null); set({ reply: '' }); await after(mine);
 }
 /** Skærmens egne indstillinger kan også siges. De sendes aldrig til en AI. */
+const PACE = 1.2;
+const pace = () => { const k = +keep('tempo', String(PACE)); return k >= .8 && k <= 1.6 ? k : PACE; };
+audio.pace(pace());
+/** "Du taler for langsomt" betyder hurtigere, "tal langsomt" betyder langsommere. */
+function speed(m: RegExpMatchArray): [Partial<State>, string] {
+  const was = pace(), up = m[2].startsWith('hurtig') !== !!m[1], k = m[2] === 'normalt' ? PACE : Math.round(Math.max(.8, Math.min(1.6, was + (up ? .1 : -.1))) * 10) / 10;
+  save('tempo', String(k)); audio.pace(k); return [{}, m[2] === 'normalt' ? 'Så taler jeg i mit normale tempo.' : k === was ? `${up ? 'Hurtigere' : 'Langsommere'} kan jeg ikke tale.` : `Så taler jeg lidt ${up ? 'hurtigere' : 'langsommere'}.`];
+}
 const LOCAL: [RegExp, (m: RegExpMatchArray) => [Partial<State>, string]][] = [
   [/^(?:slå )?natt?ilstand( fra| af)?$|^night mode( off| fra)?$/, (m) => opt('night', !(m[1] || m[2]), 'Nattilstand')], [/^(?:start |vis )?(?:pauseskærm(?:en)?|screensaver)$/, () => [{ saver: true }, '']],
   [/^(?:kun stemme|voice only|sluk (?:for )?grafikken)$/, () => opt('only', true, 'Kun stemme')], [/^(?:tænd (?:for )?grafikken|vis ansigtet|kom frem)$/, () => opt('only', false, 'Kun stemme')],
   [/^(tænd|sluk)(?: for)? (?:lynet|lynene|lyn)$/, (m) => opt('bolts', m[1] === 'tænd', 'Lyn')], [/^(tænd|sluk)(?: for)? lydeffekter(?:ne)?$/, (m) => opt('sfx', m[1] === 'tænd', 'Lydeffekter')],
+  [/^(?:du )?(?:skal )?(?:tal|tale|taler|snak|snakke|snakker) (?:lidt |meget )?(for )?(hurtigere|langsommere|normalt|hurtigt|langsomt)$/, speed],
   [/^(?:rolige animationer|reducer bevægelse|rolig tilstand)( fra| af)?$/, (m) => opt('calm', !m[1], 'Rolige animationer')], [/^(?:sæt )?grafik(?:ken)?(?: til| på)? (auto|eco|balanced|high|ultra|cinematic)$/, (m) => { save('profil', m[1]); return [{ profile: m[1] }, `Grafikken står på ${m[1]}.`]; }],
 ];
 const KEY = { night: 'nat', only: 'kunstemme', bolts: 'lyn', sfx: 'sfx', calm: 'ro', idle: 'pause' } as const;
