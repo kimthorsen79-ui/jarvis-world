@@ -71,6 +71,10 @@ Scriptet `script.jarvis_verden` sender hændelsen `jarvis_world_command` og vent
 2. Slet scriptet `jarvis_verden`.
 Intet andet i Home Assistant er ændret. Backuppen "Før JARVIS World Command Center 3.0" fra 21. december 2026 kan gendannes under Indstillinger, System, Backup.
 
+## Hammeren (5.9.0)
+
+Hammeren på startskærmen og under Sikkerhed er massivt stål med bronze, læder og runerne ᚦᚢᚱ ᚢᛁᚴᛁ ("Thor vie"). Lynet slår ned i den hvert 5.-10. sekund. Når JARVIS vågner, følger torden med. "Sluk lynet" eller "rolige animationer" fjerner nedslagene, og "sluk lydeffekter" fjerner tordenen.
+
 ## Styr kloden med hænderne (5.8.0)
 Tryk på **HÅND** ved kloden, og giv adgang til kameraet. Kameraet kræver https, fx Nabu Casa. Alle 21 punkter på hver hånd læses, og hånden tegnes på skærmen med navnet på det tegn, der ses.
 
