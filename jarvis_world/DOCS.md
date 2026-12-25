@@ -19,6 +19,9 @@ Navnene virker også: Mjølner, Yggdrasil, Valhalla, Asgard, Odin, Heimdall og H
 - **Huset (Asgard):** skematisk snit efter etager og rum i Home Assistant.
 - **System (Yggdrasil):** kun forbindelser, der er bekræftet. Browseren kan ikke måle pc'ens CPU, GPU og RAM i brug.
 
+## Retur til THOR COMMAND CENTER
+Knappen ligger i `core/public/retur.js` og vises kun, når JARVIS er åbnet i Home Assistant. Den skjules i God's Eye, i pauseskærmen, på `?skaerm=tv` og hvor der ikke er plads.
+
 ## Kernen
 - **Kilde:** `core/` (React, TypeScript, Three.js). Byg med `npm ci && npm run build`; resultatet lægges i `jarvis_world/static/core`.
 - **Server:** `app/core.py` (samtale, AI-valg, godkendelser, skærme) og `app/data.py` (kalender, vejr, energi, opgaver, mail, rejse).
