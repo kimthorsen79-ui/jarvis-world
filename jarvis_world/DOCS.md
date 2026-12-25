@@ -71,6 +71,10 @@ Scriptet `script.jarvis_verden` sender hændelsen `jarvis_world_command` og vent
 2. Slet scriptet `jarvis_verden`.
 Intet andet i Home Assistant er ændret. Backuppen "Før JARVIS World Command Center 3.0" fra 21. december 2026 kan gendannes under Indstillinger, System, Backup.
 
+## Velkomst og blik (5.9.1)
+
+JARVIS hilser forskelligt efter tidspunkt, dag og hvor længe det er siden sidst. Skærmen husker de seneste hilsner, så han ikke gentager sig. En aktiv alarm bliver altid nævnt først. Han ser på dig, uanset hvor på skærmen han står, og kigger kun kort væk.
+
 ## Hammeren (5.9.0)
 
 Hammeren på startskærmen og under Sikkerhed er massivt stål med bronze, læder og runerne ᚦᚢᚱ ᚢᛁᚴᛁ ("Thor vie"). Lynet slår ned i den hvert 5.-10. sekund. Når JARVIS vågner, følger torden med. "Sluk lynet" eller "rolige animationer" fjerner nedslagene, og "sluk lydeffekter" fjerner tordenen.
