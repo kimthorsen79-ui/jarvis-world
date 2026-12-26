@@ -151,3 +151,12 @@ JARVIS står ved siden af teksten, og øjnene viser, hvilken opgave han er i gan
 - Før en aftale er godkendt, kan den rettes med "Nej, torsdag i stedet". Forsvinder svaret fra kalenderen, kontrollerer JARVIS den og prøver ikke igen.
 - `app/speech.py` skriver tal, beløb, enheder, datoer og klokkeslæt ud, før de læses op. Svar, som Claude streamer gennem Home Assistant, går uden om den.
 - **Test:** `PYTHONPATH=jarvis_world pytest tests/test_thor41.py`. `tests/echo/` afprøver stemmevejen i en rigtig Home Assistant Core med en simuleret Claude.
+
+## Levende Thor (5.10.0)
+
+- **Udtryk:** glad, griner, sur, rasende, undrende, overrasket, trist, græder, træt, skeptisk og stolt. Han vælger selv ud fra det, han siger. Reglerne står i `core/src/mood.ts`, bruger ingen AI og sender intet videre.
+- **Prøv dem:** Sig eller skriv fx "bliv sur", "grin", "græd" eller "vær stolt". Udtrykket varer 9 sekunder.
+- **Vejr:** Han står i det rigtige vejr fra vejr-entiteten: sol, regn, sne eller storm. Det hentes hvert 10. minut. "Lad det sne" eller "lad solen skinne" viser et andet vejr i et minut, og "vis rigtigt vejr" går tilbage.
+- **Læber:** Følger lyden af hans stemme. **Pupiller:** reagerer på lys og følelser.
+- **Hugin og Munin** flyver, når der kommer nye forslag fra din mail.
+- "Rolige animationer" dæmper bevægelserne. Grafik på ECO slår himlen bag ham fra.

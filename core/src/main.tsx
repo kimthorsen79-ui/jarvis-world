@@ -8,6 +8,7 @@ import './style.css';
 import { Core } from './scene';
 import { answer, ask, connect, hooks, linger, mic, open, press, setKind, setProfile, setVoice, show, start, stop, toggle } from './control';
 import { direct } from './director';
+import { moods } from './mood';
 import * as sfx from './sfx';
 import { get, set, use, watch, type Kind } from './store';
 import { OF_VIEW, TASKS, task } from './task';
@@ -53,7 +54,7 @@ function Stage() {
 function App() {
   const s = use(), cv = useRef<HTMLCanvasElement>(null), [near, setNear] = useState(false), [cmd, setCmd] = useState<string | null>(null), [more, setMore] = useState(false), box = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (!core) { try { own(); core = new Core(cv.current!, 'static/core/', V); (window as any).__core = core; core.onStrike = (k) => { if (k >= 1) { sfx.thunder(k); sfx.crackle(k); } else if (k >= .6) sfx.thunder(.4); }; hooks.spin = (l, a) => core.spin(l, a); hooks.gold = () => core.success(); core.load().then(() => { core.warm(); place(); }, () => set({ reply: 'Ansigtet kunne ikke hentes. JARVIS virker stadig.' })); } catch { document.body.classList.add('nogl'); core = { move() {}, turn() {}, setModel() {}, run() {}, spin() {}, success() {} } as unknown as Core; set({ reply: 'Denne skærm kan ikke vise 3D, men JARVIS virker stadig.' }); } connect(); core.run(); watch(place); }
+    if (!core) { try { own(); core = new Core(cv.current!, 'static/core/', V); (window as any).__core = core; (window as any).__life = moods(core); core.onStrike = (k) => { if (k >= 1) { sfx.thunder(k); sfx.crackle(k); } else if (k >= .6) sfx.thunder(.4); }; hooks.spin = (l, a) => core.spin(l, a); hooks.gold = () => core.success(); core.load().then(() => { core.warm(); place(); }, () => set({ reply: 'Ansigtet kunne ikke hentes. JARVIS virker stadig.' })); } catch { document.body.classList.add('nogl'); core = { move() {}, turn() {}, setModel() {}, run() {}, spin() {}, success() {} } as unknown as Core; set({ reply: 'Denne skærm kan ikke vise 3D, men JARVIS virker stadig.' }); } connect(); core.run(); watch(place); }
     place(); addEventListener('resize', place);
     let t = 0; const move = (e: Event) => { if ((e as PointerEvent).type === 'pointermove' && (e as PointerEvent).pointerType !== 'mouse') return; setNear(true); if (get().saver) set({ saver: false }); rest(); clearTimeout(t); t = window.setTimeout(() => setNear(false), 7000); linger(); };
     let idle = 0; const rest = () => { clearTimeout(idle); idle = window.setTimeout(() => { const s = get(); if (s.awake && s.idle && !s.view && s.phase === 'klar' && !s.alerts.length && !s.approval) set({ saver: true }); else rest(); }, 600000); }; rest();

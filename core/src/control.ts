@@ -115,8 +115,13 @@ function speed(m: RegExpMatchArray): [Partial<State>, string] {
   const was = pace(), up = m[2].startsWith('hurtig') !== !!m[1], k = m[2] === 'normalt' ? PACE : Math.round(Math.max(.8, Math.min(1.6, was + (up ? .1 : -.1))) * 10) / 10;
   save('tempo', String(k)); audio.pace(k); return [{}, m[2] === 'normalt' ? 'Så taler jeg i mit normale tempo.' : k === was ? `${up ? 'Hurtigere' : 'Langsommere'} kan jeg ikke tale.` : `Så taler jeg lidt ${up ? 'hurtigere' : 'langsommere'}.`];
 }
+/** "Bliv sur", "grin" og "lad det sne" prøver et udtryk eller et vejr et øjeblik. Derefter følger han igen svaret og det rigtige vejr. */
+const FEEL: Record<string, string> = { glad: 'glad', smil: 'glad', smile: 'glad', grin: 'griner', grine: 'griner', sur: 'sur', vred: 'sur', rasende: 'rasende', undrende: 'undrende', overrasket: 'overrasket', trist: 'trist', 'ked af det': 'trist', græd: 'græder', græde: 'græder', træt: 'træt', skeptisk: 'skeptisk', stolt: 'stolt' };
+const SKY: Record<string, string> = { 'det sne': 'sne', 'det regne': 'regn', 'det storme': 'storm', 'solen skinne': 'sol', 'nordlyset danse': 'nordlys' };
 const LOCAL: [RegExp, (m: RegExpMatchArray) => [Partial<State>, string]][] = [
   [/^(?:slå )?natt?ilstand( fra| af)?$|^night mode( off| fra)?$/, (m) => opt('night', !(m[1] || m[2]), 'Nattilstand')], [/^(?:start |vis )?(?:pauseskærm(?:en)?|screensaver)$/, () => [{ saver: true }, '']],
+  [/^(?:prøv at |kan du |vil du |du må gerne )?(?:(?:vær|være|bliv|blive|se|vis mig du er) )?(glad|sur|vred|rasende|undrende|overrasket|trist|ked af det|træt|skeptisk|stolt)(?: ud)?$|^(?:prøv at |kan du |vil du )?(smil|smile|grin|grine|græd|græde)$/, (m) => [{ feel: FEEL[m[1] ?? m[2]], feelTo: Date.now() + 9000 }, '']],
+  [/^lad (det sne|det regne|det storme|solen skinne|nordlyset danse)$/, (m) => [{ skyTry: SKY[m[1]], skyTo: Date.now() + 60000 }, '']], [/^(?:vis (?:det )?rigtige? vejr|slap af|vær dig selv)$/, () => [{ feelTo: 0, skyTo: 0 }, '']],
   [/^(?:kun stemme|voice only|sluk (?:for )?grafikken)$/, () => opt('only', true, 'Kun stemme')], [/^(?:tænd (?:for )?grafikken|vis ansigtet|kom frem)$/, () => opt('only', false, 'Kun stemme')],
   [/^(tænd|sluk)(?: for)? (?:lynet|lynene|lyn)$/, (m) => opt('bolts', m[1] === 'tænd', 'Lyn')], [/^(tænd|sluk)(?: for)? lydeffekter(?:ne)?$/, (m) => opt('sfx', m[1] === 'tænd', 'Lydeffekter')],
   [/^(?:du )?(?:skal )?(?:tal|tale|taler|snak|snakke|snakker) (?:lidt |meget )?(for )?(hurtigere|langsommere|normalt|hurtigt|langsomt)$/, speed],
@@ -128,7 +133,7 @@ export const toggle = (k: keyof typeof KEY) => set(opt(k, !get()[k], '')[0]);
 export const setProfile = (p: string) => { save('profil', p); set({ profile: p }); };
 export function ask(text: string, bySpeech = false) {
   const plain = text.toLowerCase().replace(/^\s*(hey |hej )?jarvis[, ]*/, '').replace(/[.!?]+$/, '').trim();
-  for (const [rx, f] of LOCAL) { const m = plain.match(rx); if (m) { audio.hush(); audio.cancelRecord(); turn++; tell({ type: 'stop' }); const [p, line] = f(m); set({ ...p, heard: text, reply: line, ai: '', task: '', phase: 'klar' }); if (line) { spoken = bySpeech; talking = loud() ? say(line) : null; more = false; void after(turn); } return; } }
+  for (const [rx, f] of LOCAL) { const m = plain.match(rx); if (m) { audio.hush(); audio.cancelRecord(); turn++; tell({ type: 'stop' }); const [p, line] = f(m); set({ ...p, heard: p.feelTo != null || p.skyTo != null ? '' : text, reply: line, ai: '', task: '', phase: 'klar' }); if (line) { spoken = bySpeech; talking = loud() ? say(line) : null; more = false; void after(turn); } return; } }
   audio.hush(); audio.cancelRecord(); turn++; talking = null; more = false; spoken = bySpeech; if (!bySpeech) rounds = 0;
   set({ heard: text, reply: '', ai: '', task: '', phase: 'analyse' });
   if (!tell({ type: 'ask', text, voice: loud(), rid: turn })) fault('Forbindelsen til Home Assistant er væk. Jeg prøver igen.');

@@ -17,11 +17,12 @@ const MOOD: Record<Phase, Mood> = {
   klar: { energy: .50, think: 0, spin: .10, flow: .05, err: 0, arcs: .10 }, lytter: { energy: 1, think: 0, spin: .16, flow: 1.0, err: 0, arcs: .22 },
   analyse: { energy: .85, think: 1, spin: .95, flow: .2, err: 0, arcs: .45 }, henter: { energy: .8, think: .8, spin: .75, flow: -1, err: 0, arcs: .4 }, modtager: { energy: .9, think: .6, spin: .6, flow: 1.3, err: 0, arcs: .4 },
   udfører: { energy: 1, think: .3, spin: .8, flow: -.8, err: 0, arcs: .7 }, taler: { energy: 1, think: 0, spin: .22, flow: -.15, err: 0, arcs: .3 }, fejl: { energy: .55, think: 0, spin: .04, flow: 0, err: 1, arcs: .12 },
+  advarer: { energy: 1, think: 0, spin: .7, flow: .35, err: .8, arcs: .55 },
 };
 export type Profile = 'eco' | 'balanced' | 'high' | 'ultra' | 'cinematic';
 type Q = { ratio: number; points: number; hair: number; shadow: number; msaa: number; bloom: number; arcs: number; dust: number; mp: number };
 export const PROFILES: Record<Profile, Q> = {
-  eco: { ratio: .8, points: 24000, hair: .35, shadow: 0, msaa: 0, bloom: .25, arcs: 0, dust: .35, mp: 1.6e6 }, balanced: { ratio: 1, points: 52000, hair: .6, shadow: 1024, msaa: 2, bloom: .33, arcs: 3, dust: .6, mp: 3e6 },
+  eco: { ratio: .8, points: 24000, hair: .35, shadow: 0, msaa: 0, bloom: .25, arcs: 3, dust: .35, mp: 1.6e6 }, balanced: { ratio: 1, points: 52000, hair: .6, shadow: 1024, msaa: 2, bloom: .33, arcs: 3, dust: .6, mp: 3e6 },
   high: { ratio: 1.25, points: 110000, hair: 1, shadow: 2048, msaa: 4, bloom: .5, arcs: 5, dust: 1, mp: 5.5e6 }, ultra: { ratio: 1.5, points: 180000, hair: 1, shadow: 2048, msaa: 4, bloom: .5, arcs: 7, dust: 1, mp: 8.4e6 }, cinematic: { ratio: 2, points: 262144, hair: 1, shadow: 4096, msaa: 4, bloom: .5, arcs: 8, dust: 1, mp: 14e6 },
 };
 const ORDER: Profile[] = ['eco', 'balanced', 'high', 'ultra', 'cinematic'];
@@ -34,7 +35,7 @@ export class Core {
   private r: THREE.WebGLRenderer; private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(26, 1, 1, 400); private comp!: EffectComposer; private bloom!: UnrealBloomPass; private grade!: ShaderPass; private rt: THREE.WebGLRenderTarget | null = null;
   private root = new THREE.Group(); private form = new THREE.Group(); private gyro: THREE.Group[] = []; private holo = new THREE.Group(); private key!: THREE.DirectionalLight; private spark!: THREE.PointLight; private rimB!: THREE.DirectionalLight; private rimG!: THREE.DirectionalLight;
   private tb = new THREE.DataTexture(bands, 64, 1, THREE.RedFormat); private smooth = { open: 0, wide: 0, round: 0, shut: 0, sib: 0 };
-  private u = { tt: { value: 0 }, lv: { value: 0 }, energy: { value: 0 }, think: { value: 0 }, err: { value: 0 }, pulse: { value: 0 }, goldP: { value: 0 }, eyeOn: { value: 0 }, eyeA: { value: new THREE.Color(...TASKS.ro.a) }, eyeB: { value: new THREE.Color(...TASKS.ro.b) }, hot: { value: new THREE.Color(1, .22, .05) }, bd: { value: this.tb }, flow: { value: 0 }, off: { value: 0 }, px: { value: 1 }, born: { value: 0 }, day: { value: 1 }, storm: { value: 0 } };
+  private u = { tt: { value: 0 }, lv: { value: 0 }, energy: { value: 0 }, think: { value: 0 }, err: { value: 0 }, pulse: { value: 0 }, goldP: { value: 0 }, eyeOn: { value: 0 }, eyeA: { value: new THREE.Color(...TASKS.ro.a) }, eyeB: { value: new THREE.Color(...TASKS.ro.b) }, hot: { value: new THREE.Color(1, .22, .05) }, bd: { value: this.tb }, flow: { value: 0 }, off: { value: 0 }, px: { value: 1 }, born: { value: 0 }, day: { value: 1 }, storm: { value: 0 }, snow: { value: 0 }, boost: { value: 0 }, wind: { value: 0 }, br: { value: 0 }, pup: { value: .15 }, tear: { value: 0 }, wet: { value: 0 } };
   avatar = new Avatar(this.u); private pu!: Record<string, THREE.IUniform>; private points!: THREE.Points; private dust!: THREE.Points; private arcs: { m: THREE.Mesh; life: number; u: Record<string, THREE.IUniform> }[] = []; private shards!: THREE.InstancedMesh; private bif!: THREE.Mesh;
   private tex: Partial<Record<Shape, THREE.DataTexture>> = {}; private from: Shape = 'emblem'; to: Shape = 'emblem'; private next: Shape | null = null; private p = 1; private rate = 1; private ns: Node[] = []; private turnA = 0; private turnB = 0; private spinTo: number | null = null;
   private last = 0; private raf = 0; private dt = 16; private ratio = 1; private tick = 0; private place = { x: 0, y: 0, k: 1 }; private want = { x: 0, y: 0, k: 1 }; private mouse = { x: 0, y: 0 }; private mx = 0; private my = 0; private speed = .1; private exec = 0; private rift = 0; private riftGoal = 0; private slow = 0;
@@ -86,7 +87,7 @@ export class Core {
       void main(){vec2 p=vec2(v.x*asp,v.y),q=p-c;float r=length(q*vec2(1.,.92));q.x/=max(1.,asp/1.9);r=length(q*vec2(1.,.92));vec3 deep=vec3(.0024,.0088,.0165),blk=vec3(.0006,.0012,.0024);float n=fbm(vec3(q*1.5+vec2(tt*.012,0.),tt*.022)),m=fbm(vec3(q*3.6-vec2(0.,tt*.02),tt*.03+5.));
       vec3 col=mix(blk,deep,exp(-r*r*.9)*(.75+n*1.1));col+=vec3(.0,.030,.062)*pow(n,2.2)*exp(-r*r*.7)*(.55+energy*.6+lv*.8);col+=vec3(.040,.022,.008)*pow(m,3.)*exp(-pow(length(q-vec2(-.8,-.2)),2.)*2.2);
       float a=cone(p,c+vec2(-1.2,1.35),normalize(vec2(.72,-1.)),.34),b=cone(p,c+vec2(1.5,.9),normalize(vec2(-1.,-.36)),.22);col+=(vec3(.022,.034,.044)*a+vec3(.0,.032,.066)*b)*(.45+.9*m)*born;
-      col+=vec3(.045,.11,.24)*storm*(pow(n,2.4)*1.5+pow(m,3.)*.9)*exp(-r*r*.32);col=mix(col,col.brg*vec3(1.4,.35,.2)+hot*.010*exp(-r*r),err*.75);gl_FragColor=vec4(col*min(1.,.25+born),1.);}` })); bg.frustumCulled = false; bg.renderOrder = -10; bg.name = 'bg'; this.scene.add(bg);
+      col+=vec3(.045,.11,.24)*storm*(pow(n,2.4)*1.5+pow(m,3.)*.9)*exp(-r*r*.32);col=mix(col,col.brg*vec3(.46,.12,.045)+hot*.010*exp(-r*r),min(1.,err*1.25));gl_FragColor=vec4(col*min(1.,.25+born),1.);}` })); bg.frustumCulled = false; bg.renderOrder = -10; bg.name = 'bg'; this.scene.add(bg);
     for (const [k, [R, ticks, arc, tx, ty]] of RINGS.entries()) {
       const s = R + 1.2, m = new THREE.Mesh(new THREE.PlaneGeometry(s * 2, s * 2), this.mat('varying vec2 v;varying vec3 w;uniform float S;void main(){v=(uv*2.-1.)*S;vec4 m=modelViewMatrix*vec4(position,1.);w=(m.xyz-modelViewMatrix[3].xyz)/length(modelViewMatrix[0].xyz);gl_Position=projectionMatrix*m;}',
         `varying vec2 v;varying vec3 w;uniform float R,N,A,K;float ln(float x,float w){float f=fwidth(x)*1.1;w=max(w,f*.55);return smoothstep(w+f,w-f*.2,abs(x));}
@@ -157,7 +158,7 @@ export class Core {
     this.bolt(new THREE.Vector3(o*1.6+(Math.random()-.5)*16,34,-6),hit,.22*k,.62);this.bolt(new THREE.Vector3(o+(Math.random()-.5)*26,32,-9),hit,.15*k,.42);
     for(const m of[-1,1])if(Math.random()<.8)this.bolt(hit,at(m*7.9,3+Math.random()*4,3.6),.11*k,.5);const an=Math.random()*6.283;this.bolt(hit,new THREE.Vector3(Math.cos(an)*12.6,1.2+Math.sin(an)*12.6,0),.12*k,.4);
     this.u.storm.value=k;this.echo=.13;this.u.pulse.value=Math.max(this.u.pulse.value,.22*k);this.spark.intensity=Math.max(this.spark.intensity,1100*k)}
-  private bolt(A:THREE.Vector3,B:THREE.Vector3,w:number,life:number){const a=this.arcs.slice(0,PROFILES[this.q].arcs).find((x)=>x.life<=0);if(!a)return;(a.u.A.value as THREE.Vector3).copy(A);(a.u.B.value as THREE.Vector3).copy(B);a.u.wd.value=w;a.life=life;a.u.sd.value=Math.random()*99;a.m.visible=true}
+  bolt(A:THREE.Vector3,B:THREE.Vector3,w:number,life:number){const a=this.arcs.slice(0,PROFILES[this.q].arcs).find((x)=>x.life<=0);if(!a)return;(a.u.A.value as THREE.Vector3).copy(A);(a.u.B.value as THREE.Vector3).copy(B);a.u.wd.value=w;a.life=life;a.u.sd.value=Math.random()*99;a.m.visible=true}
   private forge(s:number){const mine=(x:Shape)=>x==='emblem'||x==='hammer',h=mine(this.to),k=(h&&mine(this.from)?1:h?ease((this.p-.5)/.5):mine(this.from)?1-ease(this.p/.4):0)*ease((this.u.born.value-.25)/.8),H=this.hammer;H.u.dis.value=k>=.999?0:1.02*(1-k);H.mesh.visible=k>.004;H.mesh.rotation.y=-(h?this.pu.rb.value:this.pu.ra.value);
     this.u.storm.value*=Math.exp(-s*6);if(this.echo>0&&(this.echo-=s)<=0)this.u.storm.value=Math.max(this.u.storm.value,.7);
     if(!h||k<.98){this.sky=.35;this.fresh=true;return}
@@ -185,7 +186,7 @@ export class Core {
   }
   turn(dx: number, dy: number) { this.holo.rotation.y += dx * .008; this.holo.rotation.x = Math.max(-1.2, Math.min(1.2, this.holo.rotation.x + dy * .008)); }
   size() {
-    const w = Math.max(2, this.canvas.clientWidth), h = Math.max(2, this.canvas.clientHeight), px = Math.min(this.ratio, Math.max(1, devicePixelRatio || 1) * 1.25, Math.sqrt(PROFILES[this.q].mp / (w * h)));
+    const w = Math.max(2, this.canvas.clientWidth), h = Math.max(2, this.canvas.clientHeight), px = Math.min(this.ratio * (Math.min(w, h) < 560 ? 1.7 : 1), Math.max(1, devicePixelRatio || 1) * 1.25, Math.sqrt(PROFILES[this.q].mp / (w * h)));
     this.r.setPixelRatio(px); this.r.setSize(w, h, false); this.comp.setPixelRatio(px); this.comp.setSize(w, h); const b = PROFILES[this.q].bloom; this.bloom.setSize(w * px * b, h * px * b);
     this.cam.aspect = w / h; this.cam.position.z = w < h ? 64 * Math.min(1.9, .52 + .66 * h / w) : 64; this.cam.updateProjectionMatrix(); this.u.px.value = px * h / 900 * (w < h ? .8 : 1);
   }
@@ -228,7 +229,7 @@ export class Core {
   private adapt(ms: number) {
     this.dt += (ms - this.dt) * .04; this.fps = 1000 / this.dt; if (ms < 95) this.low = Math.min(this.low + .05, 1000 / ms); if (!this.auto) return;
     const voice = this.phase === 'taler' || this.phase === 'lytter'; if (++this.tick < (voice ? 70 : 150)) return; this.tick = 0; const top = PROFILES[this.q].ratio;
-    if (this.dt > 19.5) { this.slow++; if (this.ratio > top * .62 && this.ratio > .5) { this.ratio *= .84; this.size(); } else if (this.slow > 1) { const i = ORDER.indexOf(this.q); if (i > 0) { this.q = ORDER[i - 1]; this.slow = 0; this.apply(); } } }
+    if (this.dt > (Math.min(innerWidth, innerHeight) < 560 ? 36 : 19.5)) { this.slow++; if (this.ratio > top * .62 && this.ratio > .5) { this.ratio *= .84; this.size(); } else if (this.slow > 1) { const i = ORDER.indexOf(this.q); if (i > 0) { this.q = ORDER[i - 1]; this.slow = 0; this.apply(); } } }
     else { this.slow = 0; if (this.dt < 12.5 && this.ratio < top * .98) { this.ratio = Math.min(top, this.ratio * 1.08); this.size(); } }
   }
   stats() { const i = this.r.info; return { fps: Math.round(this.fps), profile: this.q, auto: this.auto, ratio: +this.r.getPixelRatio().toFixed(2), px: [this.canvas.width, this.canvas.height], points: PROFILES[this.q].points, tris: this.avatar.tris, textures: i.memory.textures, gpu: this.gpu }; }
