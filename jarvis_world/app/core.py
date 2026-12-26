@@ -4,6 +4,7 @@ Kernen kan kun udføre det, der står her: visninger, godkendte scener, musik p�
 Den har ingen funktion til låse, alarm, SOS, køb eller afsendelse af mail.
 """
 import asyncio
+import contextlib
 import contextvars
 import json
 import logging
@@ -92,6 +93,9 @@ def ahead_of(t: str) -> int:
         if d in t:
             return (k - now().weekday()) % 7
     return 0
+
+
+FEELINGS = ("neutral", "glad", "griner", "sur", "rasende", "undrende", "overrasket", "trist", "græder", "træt", "skeptisk", "stolt")
 
 
 class Screen:
@@ -1078,6 +1082,8 @@ class Core:
                         return bad(cause(final) or r.get("data", {}).get("code") or "fejl")
                     s.conv[agent] = out.get("conversation_id") or s.conv.get(agent)
                     await s.send(type="final", text=final or said, ai=name, more=bool(out.get("continue_conversation")), voice=voice, usage=self.today())
+                    if self.o["feelings_ai"] and self.o["ai_task_entity"] and name == "Claude":
+                        self.bg(self.feel(s, text, final or said))
                     if not voice:
                         return None
                 elif k == "tts-end" and not sent:
@@ -1095,6 +1101,15 @@ class Core:
         except (ConnectionError, RuntimeError) as err:
             return bad(str(err))
         return None if said else bad("forbindelsen blev lukket")
+
+    async def feel(self, s: Screen, asked: str, said: str):
+        """Valgfrit: Claude vælger ansigtsudtrykket til sit eget svar. Et særskilt lille kald, for et mærke i selve svaret ville blive læst højt. Fejler det, bruger skærmen sine egne regler."""
+        with contextlib.suppress(*FAILS):
+            word = await asyncio.wait_for(self.write("Vælg det ansigtsudtryk, Jarvis skal have, mens han siger SVAR. Svar med præcis ét af disse ord og intet andet: " + ", ".join(FEELINGS)
+                                                     + ". Vælg neutral, medmindre svaret tydeligt har en følelse. Vis aldrig glæde ved sorg, sygdom eller ulykker.", f"SPØRGSMÅL: {asked[:300]}\nSVAR: {said[:900]}"), 12)
+            word = word.lower().strip(" .\n\"'")
+            if word in FEELINGS and word != "neutral":
+                await s.send(type="feel", feel=word)
 
     async def write(self, job: str, material: str) -> str:
         """Kladder og resuméer. Teksten er data; svaret vises kun på skærmen og sendes ingen steder."""

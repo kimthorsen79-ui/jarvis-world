@@ -38,6 +38,7 @@ DEFAULTS = {
     "own_calendar": "",
     "shared_calendar": "",
     "mail_watch": False,
+    "feelings_ai": False,
     "notify_entity": "",
     "todo_lists": [],
     "weather_entity": "",

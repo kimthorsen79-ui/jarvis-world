@@ -345,3 +345,17 @@ def test_app_config_is_valid():
     assert c["version"] == VERSION and set(o) <= set(sch) and set(settings.DEFAULTS) - set(sch) <= {"home_name"}, set(settings.DEFAULTS) - set(sch)
     assert not [k for k, v in sch.items() if k not in o and not (isinstance(v, str) and v.endswith("?"))]
     assert o["private_users"] == [] and "reminders" not in o and settings.DEFAULTS["reminders"] is False
+
+
+@pytest.mark.parametrize("on,answer,want", [(True, "Trist.", ["trist"]), (True, "neutral", []), (True, "Jeg vælger glad, fordi", []), (False, "glad", [])])
+def test_feelings_never_touch_the_answer(w, on, answer, want):
+    """Følelsen sendes særskilt. Svaret, der læses højt, er uændret, og er valget slået fra, bruges der ikke et ekstra kald."""
+    w.core.o.update(feelings_ai=on, ai_task_entity="ai_task.claude"); real, asked = w.ha.service, []
+    async def service(d, s, data, *a, **k):
+        if s == "generate_data": asked.append(data); return {"response": {"data": answer}}
+        return await real(d, s, data, *a, **k)
+    w.ha.service = service
+    async def go():
+        s = w.screen(); sock = s.sock; assert await w.core.run_ai(s, "conversation.claude", "Claude", "hvad så", False) is None; await asyncio.sleep(.05)
+        assert [m["text"] for m in sock.out if m["type"] == "final"] == ["Svar"]; assert [m["feel"] for m in sock.out if m["type"] == "feel"] == want; assert len(asked) == int(on)
+    asyncio.run(go())

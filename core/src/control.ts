@@ -56,7 +56,7 @@ export async function open(view: string) {
 function fault(text: string) { const n = ++fails; set({ phase: 'fejl', reply: text }); setTimeout(() => { if (n === fails && get().phase === 'fejl') phase('klar'); }, 5000); }
 
 /** Svar på et tidligere spørgsmål. De må hverken vises eller afspilles, når et nyt er stillet. */
-const ANSWER = new Set(['state', 'show', 'dest', 'delta', 'tts', 'final', 'say', 'error', 'approve', 'briefing', 'idle']);
+const ANSWER = new Set(['state', 'show', 'dest', 'delta', 'tts', 'final', 'say', 'error', 'approve', 'briefing', 'idle', 'feel']);
 async function on(m: any) {
   if (typeof m.rid === 'number' && m.rid !== turn && ANSWER.has(m.type)) { if (m.done && get().phase === 'klar') set({ reply: m.text }); return; }
   switch (m.type) {
@@ -72,6 +72,7 @@ async function on(m: any) {
     case 'delta': set({ reply: get().reply + m.text, ai: m.ai }); break;
     case 'tts': if (loud()) talking = speakUrl(api('tts/' + m.url).href); break;
     case 'final': more = m.more; set({ reply: m.text, ai: m.ai, usage: m.usage }); setTimeout(() => void after(turn), 120); break;
+    case 'feel': set({ aiFeel: m.feel }); break;
     case 'say': more = false; if (m.ok !== false && (m.brief || m.done || get().phase === 'udfører')) { hooks.gold(); sfx.success(); } set({ reply: m.text, ai: '' }); if (m.ok === false) { fault(m.text); break; } if (loud() && !m.silent && !m.brief) talking = say(m.text); else if (m.brief) audio.chime(); await after(turn); break;
     case 'error': fault(m.text); if (loud()) { talking = say(m.text); await after(turn, true); } break;
     case 'approve': set({ approval: m, phase: 'klar', reply: '' }); talking = loud() && !m.silent ? say(m.say || m.title) : null; more = true; await after(turn); break;
@@ -133,9 +134,9 @@ export const toggle = (k: keyof typeof KEY) => set(opt(k, !get()[k], '')[0]);
 export const setProfile = (p: string) => { save('profil', p); set({ profile: p }); };
 export function ask(text: string, bySpeech = false) {
   const plain = text.toLowerCase().replace(/^\s*(hey |hej )?jarvis[, ]*/, '').replace(/[.!?]+$/, '').trim();
-  for (const [rx, f] of LOCAL) { const m = plain.match(rx); if (m) { audio.hush(); audio.cancelRecord(); turn++; tell({ type: 'stop' }); const [p, line] = f(m); set({ ...p, heard: p.feelTo != null || p.skyTo != null ? '' : text, reply: line, ai: '', task: '', phase: 'klar' }); if (line) { spoken = bySpeech; talking = loud() ? say(line) : null; more = false; void after(turn); } return; } }
+  for (const [rx, f] of LOCAL) { const m = plain.match(rx); if (m) { audio.hush(); audio.cancelRecord(); turn++; tell({ type: 'stop' }); const [p, line] = f(m); set({ ...p, aiFeel: '', heard: p.feelTo != null || p.skyTo != null ? '' : text, reply: line, ai: '', task: '', phase: 'klar' }); if (line) { spoken = bySpeech; talking = loud() ? say(line) : null; more = false; void after(turn); } return; } }
   audio.hush(); audio.cancelRecord(); turn++; talking = null; more = false; spoken = bySpeech; if (!bySpeech) rounds = 0;
-  set({ heard: text, reply: '', ai: '', task: '', phase: 'analyse' });
+  set({ heard: text, reply: '', ai: '', task: '', aiFeel: '', phase: 'analyse' });
   if (!tell({ type: 'ask', text, voice: loud(), rid: turn })) fault('Forbindelsen til Home Assistant er væk. Jeg prøver igen.');
 }
 async function hear(seconds: number) {

@@ -160,3 +160,9 @@ JARVIS står ved siden af teksten, og øjnene viser, hvilken opgave han er i gan
 - **Læber:** Følger lyden af hans stemme. **Pupiller:** reagerer på lys og følelser.
 - **Hugin og Munin** flyver, når der kommer nye forslag fra din mail.
 - "Rolige animationer" dæmper bevægelserne. Grafik på ECO slår himlen bag ham fra.
+
+## Følelser, der passer til svaret (5.11.0)
+
+- `core/src/tone.ts` finder følelsen i både spørgsmål og svar med point for hvert mønster. Sorg går forud for sjov, og "ikke fantastisk" tæller ikke som godt nyt. Alle 11 udtryk kan komme af sig selv. Prøv reglerne med `node tests/tone.mjs`.
+- Indbrud og overfald gør ham rasende. Andre alarmer gør ham sur.
+- `feelings_ai` (slået fra): Claude vælger selv udtrykket til sit svar. Det koster ét ekstra lille kald pr. AI-svar og tæller med i dagens loft. Følelsen må aldrig stå i selve svaret, for Home Assistant læser hele teksten højt.

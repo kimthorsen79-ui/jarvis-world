@@ -3,25 +3,12 @@ import { FEELINGS, live } from './life';
 import type { Core } from './scene';
 import { get, set, watch, type State } from './store';
 import { task } from './task';
+import { alarm, tone } from './tone';
 /** Vælger, hvad Thor føler, og hvilket vejr han står i. Alt afgøres her på skærmen ud fra det, der alligevel vises. Intet sendes videre, og ingen AI spørges. */
-const SAID: [string, RegExp][] = [
-  ['trist', /\bked af det\b|\bkondoler|\bomkom|\bdræbt|\bdødsfald|\bafgået ved døden|\btrist nyt\b/],
-  ['sur', /\bstår åben|\bikke låst|\bulåst|\bindbrud|\bpas på\b/],
-  ['undrende', /\bforst(od|år) (det |dig )?ikke|\bhørte? jeg ikke|\bved (jeg|det) ikke\b|\bkan jeg ikke finde|\bkan ikke finde|\bdesværre\b|\bbeklager\b/],
-  ['griner', /\bha ?ha\b|\bvittighed|\bmorsom/],
-  ['træt', /\bgod ?nat\b|\bsov godt/],
-  ['overrasket', /\bwow\b|\butroligt\b|\bny rekord/],
-  ['stolt', /\btordengud|\bson of thor\b|\bthors søn/],
-  ['glad', /\btillykke|\bgodt gået|\bvelkommen|\bgodmorgen|\bgod morgen|\bfantastisk|\bdejlig|\bsikke en flot/],
-];
-/** Det, han siger, tæller mest. Spørger man om en joke, smiler han, mens han fortæller, og griner bagefter. */
-export function tone(heard: string, reply: string, after = false): string {
-  const h = heard.toLowerCase(), r = reply.toLowerCase(); if (/\bjeg er (så |meget |lidt )?(ked|trist)|\bhar mistet\b/.test(h)) return 'trist';
-  if (/\bjoke|\bvittighed|noget sjovt|få mig til at grine/.test(h)) return after ? 'griner' : 'glad'; return SAID.find(([, rx]) => rx.test(r))?.[0] ?? '';
-}
-export function mood(s: State, sinceTalk: number): string {
-  if (!s.awake || s.boot) return ''; if (s.alerts.length) return 'sur'; if (s.feel && Date.now() < s.feelTo) return s.feel;
-  switch (s.phase) { case 'lytter': return 'lytter'; case 'analyse': case 'henter': return 'tænker'; case 'fejl': return 'undrende'; case 'taler': return tone(s.heard, s.reply); case 'klar': return sinceTalk < 5000 ? tone(s.heard, s.reply, true) : ''; default: return ''; }
+/** talt: ms siden han sidst talte. skrevet: ms siden svaret sidst ændrede sig på skærmen, så følelsen også kommer, når stemmen er slået fra. */
+export function mood(s: State, talt: number, skrevet = 1e9): string {
+  if (!s.awake || s.boot) return ''; if (s.alerts.length) return alarm(s.alerts.map((a) => a.text)); if (s.feel && Date.now() < s.feelTo) return s.feel;
+  switch (s.phase) { case 'lytter': return 'lytter'; case 'analyse': case 'henter': return 'tænker'; case 'fejl': return 'undrende'; case 'taler': return s.aiFeel || tone(s.heard, s.reply); case 'klar': if (talt < 5000) return s.aiFeel || tone(s.heard, s.reply, true); return s.reply && skrevet < Math.min(12000, 5000 + s.reply.length * 45) ? s.aiFeel || tone(s.heard, s.reply, skrevet > 3000) : ''; default: return ''; }
 }
 /** Solens højde i grader. Nok til at vide, om det er dag. */
 export function sun(lat: number, lon: number, d = new Date()): number {
@@ -37,9 +24,9 @@ async function outside() {
   try { const r = await fetch(api('view/vejr?s=' + mine())); if (!r.ok) throw 0; const { data } = await r.json(); set({ sky: skyOf(data.now.sky, data.now.wind ?? 0, sun(55.1, 14.7) > -.8) }); } catch { set({ sky: 'stille' }); }
 }
 export function moods(core: Core) {
-  const life = live(core); let spoke = -1e9, tinted = false, finds = 0, last = 0, seen = false;
+  const life = live(core); let spoke = -1e9, wrote = -1e9, line = '', tinted = false, finds = 0, last = 0, seen = false;
   const tick = () => {
-    const s = get(), t = performance.now(); if (s.phase === 'taler') spoke = t; const m = mood(s, t - spoke), eyes = m !== '' && m === s.feel;
+    const s = get(), t = performance.now(); if (s.phase === 'taler') spoke = t; if (s.reply !== line) { line = s.reply; wrote = t; } const m = mood(s, t - spoke, t - wrote), eyes = m !== '' && m === s.feel;
     life.feel(m, eyes); if (tinted && !eyes) core.look(task(s)); tinted = eyes;
     life.sky(Date.now() < s.skyTo ? s.skyTry : s.sky); life.music(s.awake && !m && s.view === 'musik' && !!s.data?.players?.some((p: { state: string }) => p.state === 'playing'));
     if (seen && s.finds > finds) life.ravens(); seen = s.awake; finds = s.finds; if (s.awake && t - last > 600000 || (!last && s.awake)) { last = t; void outside(); }
